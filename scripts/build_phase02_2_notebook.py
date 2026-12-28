@@ -19,7 +19,44 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from scripts.build_phase02_notebooks import _code, _md, _setup_cell, pack_project_b64_lines
+from scripts.build_phase02_notebooks import _code, _md
+
+
+CELL_0_SETUP_GIT_CLONE = r'''#@title Setup: Clone HeightVision-AI from GitHub & Install Dependencies (Zero Base64 Bloat)
+import os, shutil, subprocess, sys
+from pathlib import Path
+
+RUN_FROM_SCRATCH = True  #@param {type:"boolean"}
+REPO_URL = "https://github.com/NPLMSHJTR/HeightVision-AI.git"
+PROJECT_DIR = Path("/content/heightvision_ai")
+CKPT_DIR = PROJECT_DIR / "reports" / "phase02_checkpoints"
+
+if RUN_FROM_SCRATCH and PROJECT_DIR.exists():
+    shutil.rmtree(PROJECT_DIR, ignore_errors=True)
+
+if not (PROJECT_DIR / "heightvision_core" / "pipeline.py").is_file():
+    subprocess.check_call(["git", "clone", "--depth", "1", REPO_URL, str(PROJECT_DIR)])
+else:
+    subprocess.check_call(["git", "-C", str(PROJECT_DIR), "pull", "--ff-only"])
+
+CKPT_DIR.mkdir(parents=True, exist_ok=True)
+os.chdir(PROJECT_DIR)
+if str(PROJECT_DIR) not in sys.path:
+    sys.path.insert(0, str(PROJECT_DIR))
+
+try:
+    import ultralytics, rtmlib, pytest, huggingface_hub
+except ImportError:
+    subprocess.check_call([
+        sys.executable, "-m", "pip", "install", "-q",
+        "ultralytics>=8.3.50", "timm>=1.0.9", "rtmlib>=0.0.13",
+        "onnx>=1.16.0", "reportlab>=4.2.0", "pytest>=8.0.0", "huggingface_hub>=0.24.0",
+    ])
+
+from heightvision_core.gpu.engine import probe_hardware
+HW = probe_hardware()
+print(f"[12_phase02_2] GPU={HW.get('gpu_name')} | CUDA={HW.get('cuda_available')} ({HW.get('cuda_version')}) | ORT={HW.get('onnxruntime_providers')}")
+'''
 
 
 CELL_1_TESTS_AND_ASSETS = r'''#@title Step 1: Run All 33 Automated Unit & Physical Tests + Prepare Real Public Photos
@@ -1084,7 +1121,6 @@ print("=== PHASE02_2_AUDIT_SHEET_JPG_B64_END ===")
 
 
 def build_phase02_2_notebook(project_root: Path) -> Path:
-    b64_lines = pack_project_b64_lines(project_root)
     nb_dir = project_root / "notebooks" / "phase02"
     nb_dir.mkdir(parents=True, exist_ok=True)
     nb = {
@@ -1105,7 +1141,7 @@ def build_phase02_2_notebook(project_root: Path) -> Path:
                 "3. **Phase 02.2 合成 3D 针孔投影域全量复测**（验证 `t17` 拦截、斜向头顶定位、迈步承重足锁定、保形区间与延迟/显存）。\n"
                 "4. **独立 `real_photo` 真实摄影域评测**（拉取公开 `UniqueData/body-measurements-dataset` 并严格隔离在 `F_real_photo_domain` Mode B 中评估，绝不与合成 3D 混算 MAE/RMSE）。"
             ),
-            _setup_cell(b64_lines, "12_phase02_2"),
+            _code(CELL_0_SETUP_GIT_CLONE, form=True),
             _code(CELL_1_TESTS_AND_ASSETS),
             _code(CELL_2_RTMPOSE_CUDA_BENCHMARK),
             _code(CELL_3_SYNTHETIC_3D_REVALIDATION),
@@ -1113,11 +1149,6 @@ def build_phase02_2_notebook(project_root: Path) -> Path:
             _code(CELL_5_AUDIT_SHEET),
         ],
     }
-    # Force RUN_FROM_SCRATCH = True so Phase 02.2 ALWAYS unpacks fresh Phase 02.2 code over cached files!
-    nb["cells"][1]["source"] = [
-        line.replace("RUN_FROM_SCRATCH = False", "RUN_FROM_SCRATCH = True")
-        for line in nb["cells"][1]["source"]
-    ]
     out = nb_dir / "12_phase02_2_precision_and_real_data.ipynb"
     out.write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
     return out
