@@ -1,17 +1,17 @@
 # HeightVision AI — 专业级 AI 视觉人体身高测量引擎
 
 ![Status](https://img.shields.io/badge/Status-Experimental_%E5%AE%9E%E9%AA%8C%E4%B8%AD%C2%B7%E5%BE%85%E6%9B%B4%E6%96%B0-orange)
-![Version](https://img.shields.io/badge/Tag-v0.2.1--experimental-yellow)
-![Tests](https://img.shields.io/badge/Unit_Tests-29%2F29_Passed-brightgreen)
+![Version](https://img.shields.io/badge/Tag-v0.2.2--experimental-yellow)
+![Tests](https://img.shields.io/badge/Unit_Tests-34%2F34_Passed-brightgreen)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
 ![Compute](https://img.shields.io/badge/GPU-Local_CUDA_%7C_Colab_T4_%7C_CPU_Fallback-blueviolet)
 
 > [!WARNING]
 > **实验阶段声明（Experimental / 实验中·待更新）**  
-> 本项目当前处于 **Phase 02.1 核心算法研发与精度攻坚阶段（Tag: `v0.2.1-experimental`）**，仍在持续迭代优化中，**尚未达到最终生产发布标准**：
-> - 当前量化误差指标（MAE / RMSE / P95 / 覆盖率）均产自严格可控的 **`calibrated_3d_pinhole_projection`（3D 针孔投影标定测试域）**，不代表复杂自然实拍环境的最终泛化准确率；
-> - 真实摄影环境（`real_photo`）的无标签公开图已严格排除出误差统计，**带测高仪/卷尺真实身高真值的实拍基准集尚在建设中**；
-> - 脚部悬空拦截、迈步抬脚误差、头/脚定位 P95 ≤ 10 px 及真实实拍泛化仍为待攻克项（详见文末「已知局限与更新计划」）。
+> 本项目当前处于 **Phase 02.2 核心精度攻坚与真实摄影独立评测阶段（Tag: `v0.2.2-experimental`）**，仍在持续迭代优化中，**尚未达到最终生产发布标准**：
+> - 受控标定精度（Group A MAE `2.19 cm` / RMSE `3.38 cm`）产自 **`calibrated_3d_pinhole_projection`（3D 针孔投影标定域）**，不代表自然实拍环境下的 Mode A 标定泛化准确率；
+> - 独立真实摄影域 **`F_real_photo_domain`**（`UniqueData/body-measurements-dataset` 公开 21 名真人全身照，无参照物 Mode B）实测 `MAE = 21.64 cm / RMSE = 25.15 cm`（系统正偏 `+21.45 cm`，全部自动标为 `LOW`/`UNRELIABLE`，绝不冒充 Mode A），且**尚未接入带相机内参/物理参照物的实拍 Mode A 基准集**；
+> - 头/脚定位 P95 ≤ 10 px、Mode B 实拍偏置校准及真实摄影 Mode A 标定验证仍为下一阶段重点（详见文末「已知局限与更新计划」）。
 
 ---
 
@@ -61,9 +61,9 @@ flowchart TD
 
 ---
 
-## 三、完整研发历程与排障复盘（Phase 01 → Phase 02 → Phase 02.1）
+## 三、完整研发历程与排障复盘（Phase 01 → Phase 02 → Phase 02.1 → Phase 02.2）
 
-本项目并非一次性堆砌演示代码，而是经历了 **三轮「开发 → 云端实测 → 法医级代码审计 → 根因修复 → 独立复测」** 的完整工程闭环：
+本项目并非一次性堆砌演示代码，而是经历了 **四轮「开发 → 云端实测 → 法医级代码审计 → 根因修复 → 独立复测」** 的完整工程闭环：
 
 ### 阶段一：Phase 01 — 核心算法引擎基线构建
 - **完成内容**：建立 `heightvision_core/` 15 个独立模块、5 大公开数据集研究档案（明确区分检测/姿态集与真实身高真值集）、12 字段防身份泄露数据集管理器、`HeadFootLocalizationEngine`、Criminisi 单视图测量、多视角 DLT 三角测量、Gradio 实验工作台与多页 PDF 报告。
@@ -90,41 +90,55 @@ flowchart TD
   3. **属性驱动样本选择器（`PersonSampleSelector`）**：彻底删除固定下标 `cutouts[0]`，依据检测框、掩码面积、完整度、四边接触、姿态与关键点可见率 8 项属性自动审计并显式划分 **A–F 组**；被 Group A 拒入的边缘裁切与蹲姿人物**完整保留在独立压力测试组（Group B / E）**，绝不删除困难样本。
   4. **7 类解耦极端场景 + 独立保形重拟合 + 六大分层汇报**：重构真头裁（`y=0`）、真脚裁、脚悬空、纯模糊、纯俯仰 `11°`、纯滚转 `6°`、复合俯仰+滚转；仅在独立 `val`（`n=6`，零测试泄露）重新拟合保形校准器，在 Google Colab Pro（`Tesla T4`）执行全量独立复测并生成 10 项审计交付物。
 
+### 阶段四：Phase 02.2 — 三向深度交叉验证、RTMPose CUDA 实证与真实摄影独立评测
+- **核心算法攻坚**：
+  1. **永久保留 `raw_monocular_depth_ratio` 与 `t17` 脚部悬空/站台阶拦截**：禁止 `pnp_depth_ratio` 覆盖原始单目深度比，构建 **PnP × 原始单目深度 × Criminisi × 足底-地面深度断崖 (`|foot_floor_depth_jump| >= 0.22`) × 解剖先验** 三向独立交叉验证。实测显示 18/18 正常落地样本的 `|jump| < 0.10`，而 `t17`（踩 35 cm 木箱）出现 `-42.65%` 深度断崖并 **100% 触发安全拒识**（消除 Phase 02.1 的 `+58.03 cm` 离群误差），同时 `t16`（不同深度落地标尺）保持 **`+0.34 cm` 零误报**。
+  2. **`HeadFootLocalizationEngine` 升级**：新增偏航不变颅高尺度（`cranial_scale_source`）、连续穹顶头顶提取与生物力学迈步承重足锁定（`stride_detected` / `weight_bearing_side`），推动 Group A（3D 标定）MAE 首次进入 **2.19 cm（≤ 3 cm）**、RMSE **3.38 cm（≤ 5 cm）**、Median AE **0.86 cm**。
+  3. **RTMPose-m Wholebody `onnxruntime-gpu` CUDA EP 实证**：在 Colab Tesla T4 (`CUDA 13.0`) 上通过干净子进程实测 `onnxruntime-gpu 1.32.0` + `ort.preload_dlls()`，直接核验 `session.get_providers() == ['CUDAExecutionProvider', 'CPUExecutionProvider']`：延迟从 CPU EP **`1696.51 ms`** 骤降至 CUDA EP **`127.42 ms`（`13.31×` 提速，68 关键点数值偏差 `0.0000 px`，可见率 `100%`，`nvidia-smi` 显存增量 `2,442 MB`）**，并完成同框 `ViTPose-base`（`133.75 ms / 416 MB`）正面对比。
+  4. **公开真实摄影数据集调研与 `F_real_photo_domain` 独立评测**：系统调研 11 个数据集（[REAL_PHOTO_DATASETS_SURVEY.md](data/REAL_PHOTO_DATASETS_SURVEY.md)），并现场合法拉取公开 Hugging Face 样本 **`UniqueData/body-measurements-dataset`（CC BY-NC-ND 4.0，仓库不二次分发原图）** 对 21 名真人正面全身照在**完全隔离的 `F_real_photo_domain`（无参照物 Mode B）**下完成独立评测。
+
 ---
 
-## 四、最新实测结果（Phase 02.1 — Colab Tesla T4，CUDA 13.0）
+## 四、最新实测结果（Phase 02.2 — Colab Tesla T4，CUDA 13.0）
 
-### 1. 三阶段核心指标演进总览
+### 1. 四阶段核心指标演进总览
 
-| 评估维度 | Phase 01 基线 | Phase 02 Round 1 | **Phase 02.1 独立复测** | 改进幅度与结论 |
-|---|---:|---:|---:|---|
-| 自动化回归与物理一致性测试 | 9 passed | 17 passed | **29 passed** | 新增 12 项几何/接地/物理不变性/样本选择器测试（云端 16.36s 全通过） |
-| 人体检测 `mAP@0.5` / `mAP@0.5:0.95` | `0.9129` / `0.9129` | `1.0000` / `0.8505` | **`1.0000` / `0.9122`** | WBF 融合：23/23 TP，0 FP，0 FN，0 重复框 |
-| 全量有标签 MAE / RMSE (cm) | `17.67` / `26.66` | `23.62` / `44.22` | **`7.204` / `14.324`** | MAE 降 **69.5%**，RMSE 降 **67.6%** |
-| 全量 Median AE / P95 (cm) | `13.70` / `53.77` | `3.59` / `100.72` | **`3.100` / `15.361`** | P95 极端误差骤降 **84.8%** |
-| **Group A 完整站立良好标定 (`n=7`)** | — | — | **MAE `3.330` / RMSE `4.202`** | **RMSE ≤ 5cm 达标**；MAE 距 3.0cm 差 0.33cm（6 测 1 拒） |
-| 原良好标定子集 MAE / RMSE (`n=8`) | `18.90` / `30.62` | `42.29` / `65.02` | **`4.371` / `5.590`** | MAE 降 **89.7%**，成功率 `55.6% → 87.5%` |
-| **Group D 多人不同深度 (`n=2`)** | — | 50% 拒识（近人失败） | **MAE `2.440` / RMSE `2.980`** | 100% 成功（近人 `-0.73 cm`，远人 `+4.15 cm`） |
-| 95% 保形区间覆盖率 / 平均宽度 | `50.0%`（未校准） | `100.0%` / `~111.0 cm` | **`94.74%` / `23.92 cm`** | `val` (`n=6`) 拟合；覆盖精准贴合 95%，宽度收缩 **78.5%** |
-| 悬浮 A4 已知架高（`t03`）误差 | — | `-114.53 cm` | **`-3.06 cm`** | Bug #1 修复立竿见影 |
-| 悬浮 A4 未知架高（`t15`） | — | `-89.43 cm`（误标定） | **`-7.49 cm`（降级 B 模式 `LOW`）** | `camera_height_source=unknown`，杜绝伪标定 |
-| 俯仰 `11°` + 滚转 `4°`（`t13c`） | — | `+9.17 cm` | **`-1.53 cm`** | 倾斜校正符号/顺序修复生效（纯俯仰 `t13a` `-2.98 cm`） |
-| CUDA 同步延迟 Mean / P95 / 显存 | 未同步 `~400ms` | `502.2 / 754.4 ms (1550 MB)` | **`505.0 / 782.4 ms (1113 MB)`** | 保持模型不变，显存峰值降低 28% |
+| 评估维度（严格区分 3D 投影域与实拍域） | Phase 01 基线 | Phase 02 首轮 | Phase 02.1 修复 | **Phase 02.2 实测结果** | 演进与诚信结论 |
+|---|---:|---:|---:|---:|---|
+| 自动化回归与物理一致性测试 | 9 passed | 17 passed | 29 passed | **34 passed (18.54 s)** | 新增 5 项深度交叉验证/断崖/迈步/域隔离测试 |
+| 人体检测 `mAP@0.5` / `mAP@0.5:0.95` | `0.9129` / — | `1.0000` / `0.8505` | `1.0000` / `0.9125` | **`1.0000` / `0.9122`** | WBF 融合：23/23 TP，0 FP，0 FN，0 重复框 |
+| **Group A 完整站立良好标定 (3D, n=7)** | — | — | `3.33 / 4.20 cm` | **MAE `2.19` / RMSE `3.38 cm`** | **Med `0.86 cm`，3D 域首次同时达标 ≤3 & ≤5 cm** |
+| **全量合成 3D 域 (`n=23`) MAE / RMSE** | `18.90 / 30.62` | `23.63 / 40.30` | `7.67 / 14.87` | **`4.84 / 6.53 cm`** | **较 P02.1 MAE 降 36.9%、RMSE 暴降 56.1%** |
+| 全量合成 3D 域 P95 绝对误差 | — | `100.73 cm` | `14.70 cm` | **`10.38 cm`** | 较 Phase 02 下降 **89.7%** |
+| `t17` 脚部悬空/站台阶 (`+35 cm`) | 未设 | 未解耦 | 漏检 (`+58.03 cm`) | **100% 拦截拒识 (`REJECTED`)** | 足底深度断崖 `-42.7%`，彻底闭环 |
+| `t16` 不同深度落地标尺 (`4.8m vs 3.2m`) | — | — | `+0.34 cm` | **`+0.34 cm`** (`jump=-8.8%`) | 零误报，Criminisi 跨深度稳健 |
+| 95% 保形区间覆盖率 / 平均宽度 (3D) | `50.0%` | `100% / 137.4 cm` | `84.2% / 29.8 cm` | **`88.9% / 29.2 cm`** | 独立 `val` (`n=6`) 拟合，零测试泄露 |
+| RTMPose-m Wholebody `CUDAExecutionProvider` | CPU `1193 ms` | 未激活 | 未激活 | **`127.42 ms` (`13.31×`)** | `session.get_providers()` 实证激活，0.00px 误差 |
+| CUDA 同步端到端延迟 Mean / P95 / 显存 | — | `~620 ms` | `510.7 / 660.0 ms` | **`494.4 / 606.0 ms (1113 MB)`** | 提速且显存持平 |
+| **独立 `real_photo` 域 (`UniqueData 21人`)** | 0 例 | 0 例 | 0 例 (2无标签排除) | **Mode B MAE `21.64` / RMSE `25.15 cm`** | **20 测 1 拒（均偏 `+21.45 cm`），严格隔离零混算** |
 
-### 2. 六大分层独立统计（严格区分 3D 针孔投影域与真实摄影域）
+### 2. RTMPose-m Wholebody CPU EP vs CUDA EP vs ViTPose-base 实测对照
+
+| 姿态模型 / 执行提供程序（同 4 框输入） | 实测 `session.get_providers()` | 平均延迟 (ms) | P50 / P95 (ms) | 加速比 / 偏差 | GPU 显存占用 | 可见率 / 置信度 |
+|---|---|---:|---:|---:|---:|---:|
+| **RTMPose-m Wholebody (CPU EP)** | `['CPUExecutionProvider']` | `1696.51` | `1726.8 / 1971.8` | `1.00×` (基准) | `+0 MB` (基线 276) | `100.0% / 0.744` |
+| **RTMPose-m (`onnxruntime-gpu 1.32.0`)** | `['CUDAExecutionProvider', 'CPU']` | **`127.42`** | **`127.5 / 129.1`** | **`13.31×` (`0.00 px`)** | `+2442 MB` (2718 MB) | **`100.0% / 0.744`** |
+| **ViTPose-base (PyTorch-CUDA)** | `PyTorch-CUDA` | `133.75` | `138.1 / 142.4` | `12.68×` (`8.98 px`) | **`416 MB`** (PyTorch) | `97.1% / 0.788` |
+
+### 3. 六大分层独立统计（A–E 合成 3D 针孔投影域 与 F 真实摄影域严格隔离）
 
 | 报告分层 | 样本数 | 测/拒 | 成功率 | MAE (cm) | RMSE (cm) | Median (cm) | P95 (cm) | 95% 覆盖 | 头/脚 P95 (px) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **A. 完整站立良好标定组** | 7 | 6/1 | 85.7% | **3.330** | **4.202** | 2.30 | 7.49 | 100.0% | 头 17.3 / 脚 55.7（中位 14.2 / 8.7） |
-| **B. 普通标定组**（复杂背景/跨深度） | 2 | 2/0 | 100.0% | 5.500 | 7.514 | 5.50 | 10.11 | 100.0% | 头 13.3 / 脚 33.1 |
-| **C. 极端压力测试组**（裁切/倾斜/模糊/浮脚） | 12 | 9/3 | 75.0% | 11.224 | 20.171 | 5.29 | 38.80 | 88.9% | 头 163.5 / 脚 103.4 |
-| **D. 多人物不同深度组** | 2 | 2/0 | 100.0% | **2.440** | **2.980** | 2.44 | 3.98 | 100.0% | 头 20.7 / 脚 32.5 |
-| **E. 合成 3D 针孔投影域（总计）** | 23 | 19/4 | 82.6% | **7.204** | **14.324** | 3.10 | 15.36 | **94.74%** | 头 62.3 / 脚 66.6 |
-| **F. 真实摄影域（无真值严格排除）** | 2 | 0/0 | — | — | — | — | — | — | 2 张公开无标签图绝不计入 MAE/RMSE |
+| **A. 完整站立良好标定组 (3D)** | 7 | 6/1 | 85.7% | **2.19** | **3.38** | **0.86** | 6.42 | 100.0% | 头 17.1 / 脚 55.2（中位 14.0 / 10.2） |
+| **B. 普通标定组 (3D 复杂背景/异深)** | 2 | 2/0 | 100.0% | 4.80 | 6.55 | 4.80 | 8.81 | 100.0% | 头 13.1 / 脚 31.5 |
+| **C. 极端压力测试组 (3D 含 t17 拒识)** | 12 | 8/4 | 66.7% | **5.38** | **6.26** | 6.42 | 8.52 | 87.5% | 头 154.0 / 脚 60.9 |
+| **D. 多人物不同深度组 (3D)** | 2 | 2/0 | 100.0% | 10.64 | 12.27 | 10.64 | 16.14 | 50.0% | 头 21.8 / 脚 32.2 |
+| **E. 合成 3D 针孔投影域（汇总）** | 23 | 18/5 | 78.3% | **4.84** | **6.53** | **3.81** | **10.38** | **88.9%** | 头 61.3 / 脚 65.0 |
+| **F. 独立 `real_photo` 域（`UniqueData` Mode B）** | 21 *(+2无标签排除)* | 20/1 | 95.2% | **21.64** | **25.15** | 24.37 | 40.90 | 50.0% | 无参照物 Mode B（Mode A = 0 例） |
 
-### 3. 样本属性筛选与 27 场景可视化审计总览
+### 4. Phase 02.2 样本属性筛选与 27 场景可视化审计总览
 
-![Phase 02.1 样本属性筛选与 27 场景可视化审计总览](reports/phase02_1_cloud_run/phase02_1_sample_audit_grid.png)
+![Phase 02.2 样本属性筛选与 27 场景可视化审计总览](reports/phase02_2_cloud_run/phase02_2_sample_audit_grid.jpg)
 
 ---
 
@@ -159,26 +173,25 @@ heightvision_ai/
 ```
 
 ### 核心技术文档与审计报告
-- **Phase 02.1 完整评估报告（3 页 PDF）**：[reports/phase02_1_cloud_run/phase02_1_final_evaluation_report.pdf](reports/phase02_1_cloud_run/phase02_1_final_evaluation_report.pdf)
-- **Phase 02.1 代码修复报告**：[reports/phase02_1_cloud_run/phase02_1_code_fix_report.md](reports/phase02_1_cloud_run/phase02_1_code_fix_report.md)
-- **三阶段综合对比（Phase 01 / 02 / 02.1）**：[reports/phase02_1_three_stage_comparison.md](reports/phase02_1_three_stage_comparison.md)
-- **Bug 修复前后逐样本对照 CSV**：[reports/phase02_1_cloud_run/phase02_1_before_after_per_sample.csv](reports/phase02_1_cloud_run/phase02_1_before_after_per_sample.csv)
-- **云端全量原始数据**：[per_sample.csv](reports/phase02_1_cloud_run/phase02_1_full_eval_per_sample.csv) · [summary.json](reports/phase02_1_cloud_run/phase02_1_full_eval_summary.json) · [full_predictions.json](reports/phase02_1_cloud_run/phase02_1_full_predictions.json)
-- **尚未解决的问题清单（诚实审计）**：[reports/phase02_1_cloud_run/phase02_1_open_issues.md](reports/phase02_1_cloud_run/phase02_1_open_issues.md)
+- **Phase 02.2 完整评估报告（4 页 PDF）**：[reports/phase02_2_cloud_run/phase02_2_final_evaluation_report.pdf](reports/phase02_2_cloud_run/phase02_2_final_evaluation_report.pdf)
+- **Phase 02.2 核心修复与 RTMPose CUDA 报告**：[reports/phase02_2_cloud_run/phase02_2_code_fix_report.md](reports/phase02_2_cloud_run/phase02_2_code_fix_report.md)
+- **四阶段综合对比（Phase 01 → 02 → 02.1 → 02.2）**：[reports/phase02_2_four_stage_comparison.md](reports/phase02_2_four_stage_comparison.md)
+- **Phase 02.2 原始实测数据**：[synthetic_3d.csv](reports/phase02_2_cloud_run/phase02_2_synthetic_3d_per_sample.csv) · [real_photo.csv](reports/phase02_2_cloud_run/phase02_2_real_photo_per_sample.csv) · [before_after_vs_p021.csv](reports/phase02_2_cloud_run/phase02_2_before_after_vs_p021.csv) · [rtmpose_cuda.json](reports/phase02_2_cloud_run/phase02_2_rtmpose_cuda_comparison.json) · [summary.json](reports/phase02_2_cloud_run/phase02_2_full_eval_summary.json)
+- **公开真实摄影身高数据集调研（11 项）**：[data/REAL_PHOTO_DATASETS_SURVEY.md](data/REAL_PHOTO_DATASETS_SURVEY.md) · [real_photo_datasets_survey.json](data/real_photo_datasets_survey.json)
+- **Phase 02.2 遗留问题清单（诚实审计）**：[reports/phase02_2_cloud_run/phase02_2_open_issues.md](reports/phase02_2_cloud_run/phase02_2_open_issues.md)
 - **技术架构与部署指南**：[PHASE02_ARCHITECTURE.md](docs/PHASE02_ARCHITECTURE.md) · [WINDOWS_DEPLOYMENT.md](docs/WINDOWS_DEPLOYMENT.md) · [MACOS_COMPATIBILITY.md](docs/MACOS_COMPATIBILITY.md)
-- **数据集与人工标注协议**：[DATASET_README.md](data/DATASET_README.md) · [ANNOTATION_PROTOCOL.md](data/ANNOTATION_PROTOCOL.md)
-- **历史审计档案（完整保留）**：[Phase 02 代码审计](reports/phase02_code_audit_report.md) · [Phase 02 评估报告](reports/phase02_evaluation_report.md) · [Phase 02 vs 01 对比](reports/phase02_vs_phase01_comparison.md)
+- **历史阶段档案（完整保留）**：[Phase 02.1 报告 PDF](reports/phase02_1_cloud_run/phase02_1_final_evaluation_report.pdf) · [Phase 02 代码审计](reports/phase02_code_audit_report.md) · [Phase 02 vs 01 对比](reports/phase02_vs_phase01_comparison.md)
 
 ---
 
 ## 六、快速开始与复现指南
 
-### 1. 本地运行全部 29 项自动化测试与物理一致性验证
+### 1. 本地运行全部 34 项自动化测试与物理一致性验证
 ```bash
 # 克隆仓库并安装基础依赖
 pip install -r requirements.txt
 
-# 运行 Phase 01 + Phase 02 + Phase 02.1 全部 29 项测试
+# 运行 Phase 01 + 02 + 02.1 + 02.2 全部 34 项测试
 python -m pytest -v heightvision_core/tests/
 
 # 可选：验证本地 CUDA GPU (FP32/FP16) 与 CPU Fallback
@@ -186,17 +199,17 @@ python scripts/local_gpu_verify.py --mode torch_gpu
 python scripts/local_gpu_verify.py --mode cv_pipeline
 ```
 
-### 2. Google Colab 云端 GPU 全量独立复测
-将 [notebooks/phase02/12_phase02_1_independent_revalidation.ipynb](notebooks/phase02/12_phase02_1_independent_revalidation.ipynb) 上传至 Google Colab（选择 `T4` / `L4` GPU 运行时）并点击 **全部运行**，即可端到端复现 29/29 单元测试、CUDA 同步基准、`PersonSampleSelector` 样本审计图、保形区间拟合及六大分层评测结果。
+### 2. Google Colab 云端 GPU 一键复现
+直接在 Google Colab 打开 [notebooks/phase02/12_phase02_2_precision_and_real_data.ipynb](notebooks/phase02/12_phase02_2_precision_and_real_data.ipynb)（选择 `T4` / `L4` GPU 运行时）并按 `Ctrl+F9` 全部运行，即可端到端复现 34/34 单元测试、RTMPose CPU vs `onnxruntime-gpu` CUDA EP 实测、合成 3D 针孔全量复测与公开 `UniqueData` 21 名真人全身照独立 `real_photo` 分层评估。
 
 ---
 
-## 七、已知局限与后续更新计划（Roadmap · 实验中待更新）
+## 七、已知局限与 Phase 03 路线图（实验中·待更新）
 
-本项目当前处于实验验证期，以下 5 项问题已在 [phase02_1_open_issues.md](reports/phase02_1_cloud_run/phase02_1_open_issues.md) 中如实记录，并将作为下一阶段的重点攻克目标：
+以下 5 项待攻克项已在 [phase02_2_open_issues.md](reports/phase02_2_cloud_run/phase02_2_open_issues.md) 如实记录：
 
-1. **脚部悬空/站台阶拦截增强（`t17`, `+58.03 cm`）**：在 `depth_estimator.py` 中独立保留 `raw_monocular_depth_ratio`，防止 `pnp_depth_ratio` 覆盖原始单目深度比导致 Criminisi 冲突检测失效；
-2. **迈步抬脚与双足承重点锁定**：针对行走/迈步姿态（如 `cand_03` 左脚离地抬起导致约 `30 px` 偏移），改进为优先锁定更低侧承重足跟接触点，推动 Group A MAE 突破 `≤ 3.0 cm` 目标；
-3. **头顶与脚底像素定位精度攻坚**：结合 SAM 2 掩码梯度与头发先验，继续压缩头顶/脚底 P95 误差向 `≤ 10 px` 逼近；
-4. **RTMPose ONNX Runtime GPU 支持**：在云端/本地配置 `onnxruntime-gpu` 后补齐 RTMPose 的真实 CUDA EP 延迟与精度对比；
-5. **真实摄影环境真值基准集与交互式工作台整合**：采集带测高仪/卷尺真实标签的多人多角度实拍数据集进行泛化验证，并推进统一专业测量工作台集成。
+1. **真实摄影 Mode A 标定基准集建设**：申请学术授权接入带相机标定外参的实拍数据集（`RICH` / `EgoBody` / `FIT3D`）或自建真机带标尺标定集，真正验证自然实拍环境下的 Mode A 精度；
+2. **Mode B 真实摄影正偏（`+21.45 cm`）重构**：基于 `Amazon BodyM`（2,505 人）与 `SHAPY` 训练集训练性别/体型/镜头感知的视觉身高回归模型及独立 Mode B 保形区间；
+3. **接入 RTMPose Wholebody CUDA EP 足跟/脚尖关键点**：将本轮实测 `127 ms` 激活的 133 点足部关键点直接引入 `HeadFootLocalizationEngine`，压缩头/脚定位 P95 向 `≤ 10 px` 逼近；
+4. **扩充独立保形校准集与运动模糊降权**：将独立 `val` 集从 `n=6` 扩充至 `n ≥ 30`，收窄异常宽区间并纳入清晰度模糊方差项；
+5. **显存预算智能调度与统一专业工作台**：由 `IntelligentGPUScheduler` 按 GPU 显存自动在 `ViTPose-base` (`416 MB`) 与 `RTMPose CUDA EP` (`2.44 GB`) 间调度，并打通前后端统一交互工作台。

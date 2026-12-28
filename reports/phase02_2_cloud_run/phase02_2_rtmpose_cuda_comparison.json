@@ -1,0 +1,94 @@
+{
+  "cpu_ep_run": {
+    "coco17_visibility_rate": 1,
+    "cuda_ep_genuinely_active": false,
+    "effective_device": "cpu",
+    "effective_execution_provider": "CPUExecutionProvider",
+    "live_session_active_providers": [
+      "CPUExecutionProvider"
+    ],
+    "load_error": null,
+    "load_time_ms": 58303.05,
+    "load_warnings": [
+      "ONNX Runtime lacks CUDAExecutionProvider (available=['AzureExecutionProvider', 'CPUExecutionProvider']); RTMPose is running on CPUExecutionProvider, NOT GPU!"
+    ],
+    "mean_keypoint_confidence": 0.744,
+    "mean_latency_ms": 1696.51,
+    "mode": "cpu_baseline",
+    "num_boxes": 4,
+    "nvidia_smi_gpu_delta_mb": 0,
+    "nvidia_smi_gpu_used_after_mb": 381,
+    "nvidia_smi_gpu_used_before_mb": 381,
+    "nvidia_smi_pid_vram_mb": 276,
+    "onnxruntime_version": "1.32.0",
+    "ort_available_providers": [
+      "AzureExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "ort_cuda_ep_reported_available": false,
+    "p50_latency_ms": 1726.75,
+    "p95_latency_ms": 1971.8,
+    "requested_device": "cpu",
+    "timed_repeats": 5,
+    "torch_cuda_version": "13.0",
+    "torch_version": "2.14.1+cu130",
+    "warmup_runs": 2
+  },
+  "cpu_vs_cuda_keypoint_agreement": {
+    "compared_keypoints": 68,
+    "max_l2_px": 0,
+    "mean_l2_px": 0
+  },
+  "cuda_ep_run": {
+    "coco17_visibility_rate": 1,
+    "cuda_ep_genuinely_active": true,
+    "effective_device": "cuda",
+    "effective_execution_provider": "CUDAExecutionProvider",
+    "live_session_active_providers": [
+      "CUDAExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_error": null,
+    "load_time_ms": 520.4,
+    "load_warnings": [],
+    "mean_keypoint_confidence": 0.744,
+    "mean_latency_ms": 127.42,
+    "mode": "cuda_verify",
+    "num_boxes": 4,
+    "nvidia_smi_gpu_delta_mb": 2442,
+    "nvidia_smi_gpu_used_after_mb": 2823,
+    "nvidia_smi_gpu_used_before_mb": 381,
+    "nvidia_smi_pid_vram_mb": 2718,
+    "onnxruntime_version": "1.32.0",
+    "ort_available_providers": [
+      "TensorrtExecutionProvider",
+      "CUDAExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "ort_cuda_ep_reported_available": true,
+    "p50_latency_ms": 127.53,
+    "p95_latency_ms": 129.11,
+    "requested_device": "cuda",
+    "timed_repeats": 15,
+    "torch_cuda_version": "13.0",
+    "torch_version": "2.14.1+cu130",
+    "warmup_runs": 2
+  },
+  "cuda_ep_verification_verdict": "VERIFIED_CUDA_EP_ACTIVE",
+  "cuda_stderr_tail": "roviders which may or may not have an negative impact on performance. e.g. ORT explicitly assigns shape related ops to CPU to improve perf.\u001b[m\n\u001b[0;93m2026-12-28 16:21:56.942347494 [W:onnxruntime:, session_state.cc:1620 VerifyEachNodeIsAssignedToAnEp] Rerunning with verbose output on a non-minimal build will show node assignments.\u001b[m\nWarning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n\nLoading weights:   0%|          | 0/199 [00:00<?, ?it/s]\nLoading weights: 100%|██████████| 199/199 [00:00<00:00, 4117.60it/s]\n",
+  "rtmpose_vs_vitpose_keypoint_diff": {
+    "compared_keypoints": 66,
+    "max_l2_px": 78.2082,
+    "mean_l2_px": 8.9781
+  },
+  "speedup_cpu_over_cuda": 13.31,
+  "vitpose_base_same_boxes": {
+    "coco17_visibility_rate": 0.9706,
+    "effective_execution_provider": "PyTorch-CUDA",
+    "mean_keypoint_confidence": 0.7885,
+    "mean_latency_ms": 133.75,
+    "p50_latency_ms": 138.1,
+    "p95_latency_ms": 142.42,
+    "torch_peak_vram_mb": 415.98
+  }
+}

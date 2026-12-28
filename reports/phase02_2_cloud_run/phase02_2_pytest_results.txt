@@ -1,0 +1,42 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.7, pytest-7.4.4, pluggy-1.0.0 -- <LOCAL_ENV>
+rootdir: <LOCAL_ENV>
+plugins: anyio-4.2.0
+collecting ... collected 34 items
+
+heightvision_core/tests/test_core_modules.py::test_dataset_person_leakage_blocked PASSED [  2%]
+heightvision_core/tests/test_core_modules.py::test_head_foot_never_uses_nose_or_ankle_directly PASSED [  5%]
+heightvision_core/tests/test_core_modules.py::test_reference_detector_a4_and_checkerboard PASSED [  8%]
+heightvision_core/tests/test_core_modules.py::test_criminisi_single_view_metrology_eliminates_depth_difference PASSED [ 11%]
+heightvision_core/tests/test_core_modules.py::test_depth_mismatch_guard_refuses_direct_pixel_ratio PASSED [ 14%]
+heightvision_core/tests/test_core_modules.py::test_multiview_triangulation_exact_3d_height PASSED [ 17%]
+heightvision_core/tests/test_core_modules.py::test_fusion_rejects_outlier_and_preserves_trace PASSED [ 20%]
+heightvision_core/tests/test_core_modules.py::test_evaluation_excludes_unlabeled_and_computes_metrics PASSED [ 23%]
+heightvision_core/tests/test_core_modules.py::test_multilayer_render_and_pdf_generation PASSED [ 26%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_01_grounded_1m_ruler_recovers_camera_height_and_exact_stature PASSED [ 29%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_02_grounded_doorframe_recovers_camera_height_and_stature PASSED [ 32%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_03_suspended_a4_never_estimates_camera_height_or_collapses_stature PASSED [ 35%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_04_suspended_checkerboard_and_zero_reproj_unverified_intrinsics_guard PASSED [ 38%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_05_handheld_reference_forces_ungrounded_and_degrades_quality PASSED [ 41%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_06_person_ref_different_depth_grounded_vs_suspended PASSED [ 44%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_07_unknown_camera_height_never_invents_hardcoded_140m PASSED [ 47%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_08_incorrect_ground_contact_state_detected_and_overridden PASSED [ 50%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_09_camera_tilt_rectification_and_uncertain_ground_plane PASSED [ 52%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_10_physical_consistency_varying_suspended_ref_height_invariant_camera_height PASSED [ 55%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_11_attribute_sample_selector_separates_complete_vs_edge_cropped PASSED [ 58%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_12_conformal_width_audit_and_six_stratum_reporting PASSED [ 61%]
+heightvision_core/tests/test_phase02_2_precision_and_crossval.py::test_p022_01_raw_monocular_ratio_never_overwritten_by_pnp_and_blocks_floating_feet_t17 PASSED [ 64%]
+heightvision_core/tests/test_phase02_2_precision_and_crossval.py::test_p022_02_genuine_different_depth_on_floor_t16_passes_without_false_alarm PASSED [ 67%]
+heightvision_core/tests/test_phase02_2_precision_and_crossval.py::test_p022_03_head_foot_localizer_locks_planted_foot_in_mid_stride_and_yaw_invariant_head PASSED [ 70%]
+heightvision_core/tests/test_phase02_2_precision_and_crossval.py::test_p022_04_strict_real_photo_domain_isolation_and_catalog_integrity PASSED [ 73%]
+heightvision_core/tests/test_phase02_2_precision_and_crossval.py::test_p022_05_elevated_step_negative_foot_floor_depth_cliff_blocks_t17 PASSED [ 76%]
+heightvision_core/tests/test_phase02_upgrades.py::test_phase02_fixed_good_subset_rejection_and_csv_export PASSED [ 79%]
+heightvision_core/tests/test_phase02_upgrades.py::test_conformal_calibrator_blocks_test_leakage PASSED [ 82%]
+heightvision_core/tests/test_phase02_upgrades.py::test_detection_nms_softnms_wbf_and_grouped_metrics PASSED [ 85%]
+heightvision_core/tests/test_phase02_upgrades.py::test_head_foot_localization_metrics PASSED [ 88%]
+heightvision_core/tests/test_phase02_upgrades.py::test_smart_pose_router_triggers_and_ort_ep_check PASSED [ 91%]
+heightvision_core/tests/test_phase02_upgrades.py::test_solvepnp_exact_3d_distance_and_checkerboard_scale_guard PASSED [ 94%]
+heightvision_core/tests/test_phase02_upgrades.py::test_suspended_reference_anomaly_and_coplanar_homography_guard PASSED [ 97%]
+heightvision_core/tests/test_phase02_upgrades.py::test_phase02_five_grade_quality_section9_schema_and_gpu_scheduler PASSED [100%]
+
+============================= 34 passed in 6.06s ==============================
