@@ -422,3 +422,97 @@ def test_p022_04_strict_real_photo_domain_isolation_and_catalog_integrity() -> N
     assert res["phase02_1_reporting_strata"]["F_real_photo_domain"]["mode_b_ai_visual_estimation_metrics"]["mae_cm"] == 10.0
     assert res["phase02_1_reporting_strata"]["F_real_photo_domain"]["mode_a_calibrated_metrics"]["count"] == 0
     assert res["calibrated_good_condition_subset"]["mae_cm"] == 2.0
+
+
+def test_p022_05_elevated_step_negative_foot_floor_depth_cliff_blocks_t17() -> None:
+    """Reproduce exact real Depth Anything V2 elevated-box physics observed on Tesla T4:
+    Even when monocular depth shares the vertical-elevation illusion (raw_mono ~ 1.50),
+    a sharp negative depth cliff right below/flanking the feet onto the foreground step
+    (foot_floor_depth_jump ~ -0.42 vs grounded < 0.10) combined with pnp_depth_ratio >= 1.20
+    MUST still flag floating_feet_suspected=True and safely REJECT instead of outputting ~234cm!
+    """
+    h_img, w_img = 960, 1280
+    fy, cy, cam_h = 1100.0, 480.0, 1.40
+    z_true = 4.0
+
+    r_top, r_bot = _project_vertical_span(z_true, 0.0, 1.0, cam_h, fy, cy)
+    r_cx, r_half_w = 760.0, 14.0
+    ref_box = BBox(r_cx - r_half_w, r_top, r_cx + r_half_w, r_bot, confidence=0.95, label="ruler_100cm")
+    ref = ReferenceObjectResult(
+        object_type="ruler_100cm",
+        known_height_cm=100.0,
+        known_width_cm=10.0,
+        bbox=ref_box,
+        corners_xy=[[ref_box.x1, ref_box.y1], [ref_box.x2, ref_box.y1], [ref_box.x2, ref_box.y2], [ref_box.x1, ref_box.y2]],
+        pixel_height=float(r_bot - r_top),
+        pixel_width=float(2.0 * r_half_w),
+        detection_confidence=0.95,
+        size_reliability=0.98,
+        pnp_distance_m=z_true,
+        pnp_reprojection_error_px=0.0,
+        pnp_intrinsics_verified=True,
+        reference_pose_valid=True,
+        scale_confirmed=True,
+        is_grounded_on_floor=True,
+        ground_contact_confidence=0.90,
+        reference_bottom_height_cm=0.0,
+        placement_type="floor_standing",
+    )
+
+    # Person standing on +35cm wooden step at Z=4.0m
+    p_top, p_bot = _project_vertical_span(z_true, 0.35, 0.35 + 1.755, cam_h, fy, cy)
+    p_cx = 480.0
+    p_box = BBox(p_cx - 75.0, p_top, p_cx + 75.0, p_bot, confidence=0.95, label="person")
+    pose = _make_standing_pose(p_top, p_bot, cx=p_cx)
+    hf = HeadFootLocalization(
+        head_top_xy=(p_cx, p_top),
+        hair_outer_top_xy=(p_cx, p_top),
+        foot_bottom_xy=(p_cx, p_bot),
+        head_quality_score=0.90,
+        foot_quality_score=0.90,
+        pixel_height_raw=float(p_bot - p_top),
+        pixel_height_crown_to_sole=float(p_bot - p_top),
+    )
+    seg = SegmentationResult(person_index=0, completeness_ratio=1.0, mask_confidence=0.95)
+    geom = CameraGeometryResult(
+        image_width=w_img,
+        image_height=h_img,
+        has_real_intrinsics=True,
+        focal_length_px=fy,
+        principal_point=(w_img / 2.0, cy),
+        horizon_line_y=cy,
+        estimated_pitch_deg=0.0,
+        estimated_roll_deg=0.0,
+        estimated_camera_height_m=cam_h,
+        camera_height_source="grounded_reference_horizon",
+        camera_height_confidence=0.92,
+        horizon_confidence=0.95,
+        ground_plane_detected=True,
+        ground_plane_confidence=0.90,
+        ground_plane_uncertain=False,
+        perspective_distortion_level="low",
+        calibration_quality_score=0.95,
+        perspective_quality_score=0.95,
+        suitable_for_metric_measurement=True,
+    )
+
+    # Simulate Depth Anything V2's elevated-box behavior: person=6.0, ruler=4.0 (raw_mono=1.50),
+    # while foreground step/flanking patch right below feet is 3.5 -> foot_floor_depth_jump = (3.5-6.0)/6.0 = -0.417!
+    dmap = np.full((h_img, w_img), 3.5, dtype=np.float32)
+    dmap[int(p_top):int(p_bot), int(p_box.x1):int(p_box.x2)] = 6.0
+    dmap[int(r_top):int(r_bot), int(ref_box.x1):int(ref_box.x2)] = 4.0
+    bundle = DepthMapBundle("depth_anything_v2_small", "hf_depth", "cpu", False, dmap, True)
+
+    depth_res = DepthEstimator("geometric_ground_depth", device="cpu").analyze_person_vs_reference(
+        bundle, p_box, None, hf, ref, geom
+    )
+    assert depth_res.raw_monocular_depth_ratio is not None and abs(depth_res.raw_monocular_depth_ratio - 1.50) < 0.05
+    assert depth_res.foot_floor_depth_jump is not None and depth_res.foot_floor_depth_jump < -0.35
+    assert depth_res.floating_feet_suspected is True
+    assert depth_res.cross_validation_status == "severe_conflict"
+
+    out = HeightMeasurementEngine().measure_person("t17_box", p_box, seg, pose, hf, ref, geom, depth_res)
+    assert out.measurement_mode == "rejected"
+    assert out.estimated_height_cm is None
+    assert out.rejection_reason == "floating_feet_or_non_floor_contact_contradiction"
+

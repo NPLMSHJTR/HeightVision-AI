@@ -120,6 +120,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+# Ensure repository root is on sys.path in fresh subprocesses!
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 mode = sys.argv[1]  # "cpu_baseline" or "cuda_verify"
 img_path = sys.argv[2]
 out_json = Path(sys.argv[3])
@@ -957,15 +962,17 @@ try:
         bench_samples.append(RealPhotoBenchmarkSample(
             image_id=f"real_ud_{len(bench_samples)+1:02d}",
             person_id=pid,
-            dataset_id="UniqueData/body-measurements-dataset",
             image_path=str(local_img_path),
+            dataset_source="UniqueData/body-measurements-dataset",
+            license="CC BY-NC-ND 4.0",
             actual_height_cm=float(h_cm),
-            body_pose="standing_front_real_photo",
+            height_ground_truth_basis="tape_measurement_with_proof_photos",
             has_camera_intrinsics=False,
-            has_known_reference=False,
-            expected_mode="ai_visual_estimation",
+            has_reference_object=False,
+            view_angle="front",
+            body_pose="standing_straight",
             split="test",
-            annotation_basis="public_hf_uniquedata_self_and_tape_measurement_json",
+            data_domain="real_photo",
             notes=f"source_json={jp}",
         ))
 
@@ -1018,7 +1025,7 @@ try:
             is_calibrated_good_condition=False,
             split="test",
             data_domain="real_photo",
-            annotation_basis=bs.annotation_basis,
+            annotation_basis=bs.height_ground_truth_basis,
             image_height_px=im_r.shape[0],
             sample_group="F_real_photo_labeled_mode_b",
             reporting_stratum="F_real_photo_domain",

@@ -403,11 +403,16 @@ class DepthEstimator:
                     abs(pnp_depth_ratio - mono_check_ratio) / max(1e-5, max(pnp_depth_ratio, mono_check_ratio))
                 )
                 # Case A: Floating feet / elevated step signature!
-                # Floor-assumed PnP claims person is >=20% FARTHER than grounded ref,
+                # Sub-case A1: Floor-assumed PnP claims person is >=20% FARTHER than grounded ref,
                 # YET raw monocular depth indicates person is at SAME depth or CLOSER (<= 1.08),
                 # creating a directional & magnitude contradiction.
+                # Sub-case A2 (verified on real Depth Anything V2): When a person stands on a raised
+                # box/step, monocular depth networks can share the vertical-position elevation illusion
+                # (predicting raw_mono > 1.2), YET the local foot-to-floor/step interface exhibits a
+                # sharp two-sided depth cliff (|foot_floor_depth_jump| >= 0.22; grounded feet are < 0.10).
                 mono_floor_gap = (pnp_depth_ratio - mono_check_ratio) / max(1e-5, pnp_depth_ratio)
-                floor_jump_corroborates = (foot_floor_depth_jump is not None and foot_floor_depth_jump >= 0.08)
+                abs_foot_jump = abs(foot_floor_depth_jump) if foot_floor_depth_jump is not None else 0.0
+                floor_jump_corroborates = (abs_foot_jump >= 0.08)
 
                 if (
                     reference.is_grounded_on_floor is True
@@ -424,6 +429,20 @@ class DepthEstimator:
                         f"PnP地平面深度比 ({pnp_depth_ratio:.2f}) 与原始单目深度比 ({mono_check_ratio:.2f}"
                         f"{', raw=' + f'{raw_monocular_depth_ratio:.2f}' if ref_thin_blended_with_bg else ''}) "
                         f"存在物理方向矛盾（偏差 {mono_floor_gap*100:.1f}%），疑似人物脚部悬空或站在台阶/高台上！"
+                    )
+                    cross_val_notes.append(note)
+                    warnings.append(note)
+                elif (
+                    reference.is_grounded_on_floor is True
+                    and pnp_depth_ratio >= 1.20
+                    and abs_foot_jump >= 0.22
+                ):
+                    floating_feet_suspected = True
+                    cross_val_status = "severe_conflict" if abs_foot_jump >= 0.25 else "moderate_conflict"
+                    note = (
+                        f"检测到足底与周围地面深度阶跃异常 (foot_floor_depth_jump={foot_floor_depth_jump:+.2f}, "
+                        f"|Δ|={abs_foot_jump*100:.1f}% ≥ 22%) 且地平面 PnP 深度比异常偏高 ({pnp_depth_ratio:.2f})，"
+                        "疑似人物站在台阶/垫高物上或脚部未接触参考地面！"
                     )
                     cross_val_notes.append(note)
                     warnings.append(note)

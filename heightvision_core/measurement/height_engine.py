@@ -420,7 +420,10 @@ class HeightMeasurementEngine:
                 crim_vs_anthro = (h_crim_probe - anthro_est) / max(1.0, anthro_est)
                 cop_vs_anthro = abs(h_coplanar_probe - anthro_est) / max(1.0, anthro_est)
                 mono_not_far = (mono_ratio_for_cv is None) or (mono_ratio_for_cv <= 1.12)
-                if crim_vs_anthro >= 0.22 and cop_vs_anthro <= 0.14 and mono_not_far:
+                foot_cliff_detected = (
+                    depth.foot_floor_depth_jump is not None and abs(depth.foot_floor_depth_jump) >= 0.22
+                )
+                if crim_vs_anthro >= 0.22 and cop_vs_anthro <= 0.14 and (mono_not_far or foot_cliff_detected):
                     floating_feet_conflict = True
                     severe_geometry_conflict = True
                     note = (
