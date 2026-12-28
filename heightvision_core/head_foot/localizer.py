@@ -86,6 +86,10 @@ class HeadFootLocalizer:
             foot_quality_score=foot_info["quality"],
             shoes_detected=foot_info["shoes_detected"],
             estimated_sole_thickness_cm=foot_info["sole_thickness_cm"],
+            stride_detected=bool(foot_info["stride_detected"]),
+            weight_bearing_side=str(foot_info["weight_bearing_side"]),
+            foot_vertical_asymmetry_px=float(foot_info["foot_vertical_asymmetry_px"]),
+            cranial_scale_source=str(head_info["cranial_scale_source"]),
             pixel_height_raw=px_raw,
             pixel_height_crown_to_sole=px_crown_sole,
             manually_adjusted=False,
@@ -125,33 +129,63 @@ class HeadFootLocalizer:
         elif nose:
             eye_y = float(nose.y - 0.02 * box.height)
 
-        # Estimate anatomical eye-to-skull-crown distance (in adult humans ~ 0.48-0.52 of total head height;
-        # head height ~ 0.132 of standing height, or ~ 0.56 * shoulder_width, or ~ 1.45 * ear-to-ear width)
-        scale_estimates: List[float] = []
-        if len(ears) == 2:
-            ear_span = float(np.hypot(ears[0].x - ears[1].x, ears[0].y - ears[1].y))
-            if ear_span > 4.0:
-                scale_estimates.append(0.76 * ear_span)  # eye-to-crown ~ 0.50 * (1.52 * ear_span)
-        if len(eyes) == 2:
-            eye_span = float(np.hypot(eyes[0].x - eyes[1].x, eyes[0].y - eyes[1].y))
-            if eye_span > 3.0:
-                scale_estimates.append(1.65 * eye_span)
-        if len(shoulders) == 2:
-            sh_w = float(np.hypot(shoulders[0].x - shoulders[1].x, shoulders[0].y - shoulders[1].y))
-            if sh_w > 10.0:
-                scale_estimates.append(0.30 * sh_w)
+        # Phase 02.2: Yaw-Invariant Cranial Scale Estimation
+        # Horizontal widths (ear_span, eye_span, shoulder_width) foreshorten by cos(yaw) in oblique/side views,
+        # which previously underestimated cranial height and triggered false hat/hair deductions.
+        # Prioritize yaw-invariant vertical anchors; only include horizontal spans when frontal face is verified.
+        vertical_scales: List[float] = []
+        horizontal_scales: List[float] = []
         if shoulders and eye_y is not None:
             sh_y = float(np.mean([s.y for s in shoulders]))
             if sh_y > eye_y + 5.0:
-                # Distance from eyes to shoulder line is ~ 0.125 * stature; eye-to-crown is ~ 0.062 * stature
-                scale_estimates.append(0.50 * (sh_y - eye_y))
+                # Distance from eye line to shoulder line is ~0.125 * stature; eye-to-crown is ~0.062 * stature
+                vertical_scales.append(0.50 * (sh_y - eye_y))
+        hips = [kps[n] for n in ("left_hip", "right_hip") if n in kps and kps[n].confidence >= self.kp_conf_thresh]
+        if shoulders and hips:
+            sh_y = float(np.mean([s.y for s in shoulders]))
+            hip_y = float(np.mean([hp.y for hp in hips]))
+            if hip_y > sh_y + 15.0:
+                # Torso (shoulder->hip) ~ 0.30 * stature; eye-to-crown ~ 0.062 * stature -> ~0.207 * torso
+                vertical_scales.append(0.207 * (hip_y - sh_y))
 
-        anatomical_eye_to_crown = (
-            float(np.median(scale_estimates)) if scale_estimates else float(0.062 * max(box.height, 40.0))
-        )
+        # Check frontal symmetry before trusting horizontal spans
+        is_frontal_head = False
+        if len(eyes) == 2 and nose is not None:
+            eye_span = float(np.hypot(eyes[0].x - eyes[1].x, eyes[0].y - eyes[1].y))
+            eye_mid_x = 0.5 * (eyes[0].x + eyes[1].x)
+            if eye_span > 5.0 and abs(nose.x - eye_mid_x) <= 0.25 * eye_span:
+                is_frontal_head = True
+        if is_frontal_head:
+            if len(ears) == 2:
+                ear_span = float(np.hypot(ears[0].x - ears[1].x, ears[0].y - ears[1].y))
+                if ear_span > 6.0:
+                    horizontal_scales.append(0.76 * ear_span)
+            if len(eyes) == 2:
+                eye_span = float(np.hypot(eyes[0].x - eyes[1].x, eyes[0].y - eyes[1].y))
+                if eye_span > 5.0:
+                    horizontal_scales.append(1.65 * eye_span)
+            if len(shoulders) == 2:
+                sh_w = float(np.hypot(shoulders[0].x - shoulders[1].x, shoulders[0].y - shoulders[1].y))
+                if sh_w > 0.16 * max(box.height, 40.0):
+                    horizontal_scales.append(0.30 * sh_w)
+
+        if vertical_scales and horizontal_scales:
+            # Blend yaw-invariant vertical anchor (primary) with frontal horizontal checks
+            anatomical_eye_to_crown = float(0.70 * np.median(vertical_scales) + 0.30 * np.median(horizontal_scales))
+            cranial_scale_source = "vertical_plus_frontal_horizontal"
+        elif vertical_scales:
+            anatomical_eye_to_crown = float(np.median(vertical_scales))
+            cranial_scale_source = "yaw_invariant_vertical"
+        elif horizontal_scales:
+            anatomical_eye_to_crown = float(np.median(horizontal_scales))
+            cranial_scale_source = "frontal_horizontal"
+        else:
+            anatomical_eye_to_crown = float(0.062 * max(box.height, 40.0))
+            cranial_scale_source = "bbox_height_prior"
+
         # Clamp anatomical eye-to-crown within reasonable proportion of person height
         anatomical_eye_to_crown = float(
-            np.clip(anatomical_eye_to_crown, 0.035 * max(box.height, 40.0), 0.115 * max(box.height, 40.0))
+            np.clip(anatomical_eye_to_crown, 0.042 * max(box.height, 40.0), 0.115 * max(box.height, 40.0))
         )
 
         # Scan segmentation mask in a coronal strip centered on the head
@@ -170,15 +204,23 @@ class HeadFootLocalizer:
                 head_strip = mask[y_lo:y_hi, x_lo:x_hi]
                 ys, xs = np.where(head_strip > 0)
                 if len(ys) > 10:
-                    # Use 1st percentile y to ignore single-pixel stray mask spikes (e.g. a single hair strand)
-                    top_y_rel = float(np.percentile(ys, 1.0))
-                    top_band_xs = xs[ys <= top_y_rel + 2.5]
+                    # Phase 02.2: Contiguous dome apex extraction (replaces area-biased 1st percentile
+                    # which sank 3-5 px downward into rounded skulls).
+                    row_counts = (head_strip > 0).sum(axis=1)
+                    max_head_row_w = int(row_counts.max()) if len(row_counts) > 0 else 0
+                    min_dome_span = max(3, int(round(0.12 * max_head_row_w)))
+                    dome_rows = np.where(row_counts >= min_dome_span)[0]
+                    if len(dome_rows) > 0:
+                        top_y_rel = float(dome_rows[0])
+                        top_band_xs = xs[ys <= top_y_rel + 2.0]
+                    else:
+                        top_y_rel = float(np.min(ys))
+                        top_band_xs = xs[ys <= top_y_rel + 2.0]
                     top_x = float(x_lo + np.median(top_band_xs)) if len(top_band_xs) > 0 else head_cx
                     top_y = float(y_lo + top_y_rel)
                     mask_top_xy = (top_x, top_y)
 
                     # Distinguish hair volume / hat from skull crown using horizontal width profile
-                    # Measure mask width at 15%, 45%, 75% down from apex toward eye line
                     span_h = max(4.0, (y_hi - top_y))
                     def _strip_width(frac: float) -> float:
                         ry = int(np.clip(round(top_y_rel + frac * span_h), 0, head_strip.shape[0] - 1))
@@ -195,23 +237,23 @@ class HeadFootLocalizer:
                         excess_px = observed_eye_to_apex - anatomical_eye_to_crown
 
                         # Hat detection: tall boxy silhouette above eyes OR brim widening above forehead
-                        boxy_top = (w_top15 > 0.72 * max(1.0, w_low75)) and (w_mid45 > 0.85 * max(1.0, w_low75))
-                        brim_bulge = (w_mid45 > 1.25 * max(1.0, w_low75))
-                        if observed_eye_to_apex > 1.38 * anatomical_eye_to_crown or (
-                            observed_eye_to_apex > 1.22 * anatomical_eye_to_crown and (boxy_top or brim_bulge)
+                        boxy_top = (w_top15 > 0.78 * max(1.0, w_low75)) and (w_mid45 > 0.90 * max(1.0, w_low75))
+                        brim_bulge = (w_mid45 > 1.28 * max(1.0, w_low75))
+                        if observed_eye_to_apex > 1.42 * anatomical_eye_to_crown or (
+                            observed_eye_to_apex > 1.26 * anatomical_eye_to_crown and (boxy_top or brim_bulge)
                         ):
                             hat_detected = True
                             hat_conf = float(np.clip(0.55 + 0.35 * (excess_px / max(1.0, anatomical_eye_to_crown)), 0.55, 0.92))
-                            hair_offset_px = float(np.clip(excess_px * 0.85, 0.0, 0.55 * observed_eye_to_apex))
+                            hair_offset_px = float(np.clip(excess_px * 0.80, 0.0, 0.50 * observed_eye_to_apex))
                             warnings.append(
                                 f"检测到疑似帽子/蓬松头饰，已区分外轮廓与真实颅顶（补偿约 {hair_offset_px:.1f}px）。"
                             )
-                        elif excess_px > 0.12 * anatomical_eye_to_crown:
-                            # Regular hair thickness above skull dome (typically 1.0 - 2.5 cm -> small fraction of head)
-                            hair_offset_px = float(np.clip(excess_px * 0.65, 0.0, 0.25 * anatomical_eye_to_crown))
+                        elif excess_px > 0.16 * anatomical_eye_to_crown:
+                            # Regular thick hair volume above skull dome
+                            hair_offset_px = float(np.clip(excess_px * 0.45, 0.0, 0.18 * anatomical_eye_to_crown))
                         else:
-                            # Very thin hair / buzz cut: apply subtle physiological hair thickness (~6% of eye-to-crown)
-                            hair_offset_px = float(0.05 * observed_eye_to_apex)
+                            # Subtle natural hair thickness (~3% of eye-to-crown, ~0.5-1.0 cm)
+                            hair_offset_px = float(np.clip(0.03 * observed_eye_to_apex, 0.0, 2.5))
 
         # Combine mask apex and anatomical skull estimate
         touches_top = bool(seg.touches_top_border) if seg else (box.y1 <= 3.0)
@@ -254,6 +296,7 @@ class HeadFootLocalizer:
             "quality": float(np.clip(quality, 0.0, 1.0)),
             "hat_detected": hat_detected,
             "hat_confidence": hat_conf,
+            "cranial_scale_source": cranial_scale_source,
             "warnings": warnings,
         }
 
@@ -272,17 +315,18 @@ class HeadFootLocalizer:
         if touches_bottom:
             warnings.append("人物脚部贴近或被画面下边缘裁切，无法准确定位地面接触点。")
 
-        # Compute tibia (knee -> ankle) length for anatomical ankle-to-sole scale
-        tibia_lengths: List[float] = []
+        # Compute tibia (knee -> ankle) length per side; when mid-stride, use max/planted tibia
+        # so a foreshortened lifted leg does not shrink ankle-to-sole scale.
+        side_tibias: Dict[str, float] = {}
         for side in ("left", "right"):
             kn = kps.get(f"{side}_knee")
             an = kps.get(f"{side}_ankle")
             if kn and an and min(kn.confidence, an.confidence) >= self.kp_conf_thresh:
                 tl = float(np.hypot(an.x - kn.x, an.y - kn.y))
                 if tl > 8.0:
-                    tibia_lengths.append(tl)
+                    side_tibias[side] = tl
 
-        tibia_px = float(np.median(tibia_lengths)) if tibia_lengths else float(0.245 * max(box.height, 40.0))
+        tibia_px = float(max(side_tibias.values())) if side_tibias else float(0.245 * max(box.height, 40.0))
         # Barefoot medial malleolus (ankle) to floor is ~ 0.175 * tibia_length (~4.4% of stature)
         expected_ankle_to_sole_px = float(np.clip(0.185 * tibia_px, 4.0, 0.085 * max(box.height, 40.0)))
 
@@ -295,6 +339,8 @@ class HeadFootLocalizer:
             heel = kps.get(f"{side}_heel")
             big_toe = kps.get(f"{side}_big_toe")
             small_toe = kps.get(f"{side}_small_toe")
+            local_tibia = side_tibias.get(side, tibia_px)
+            local_expected_drop = float(np.clip(0.185 * local_tibia, 4.0, 0.085 * max(box.height, 40.0)))
 
             # Priority 1: Wholebody foot keypoints (RTMPose Wholebody) fused with mask bottom
             wb_pts = [p for p in (heel, big_toe, small_toe) if p is not None and p.confidence >= 0.30]
@@ -303,27 +349,43 @@ class HeadFootLocalizer:
                 best_p = max(wb_pts, key=lambda p: p.y)
                 wb_contact = (float(best_p.x), float(best_p.y))
 
-            # Priority 2: Mask sole contour strictly BELOW ankle
+            # Priority 2: Connected sole contour strictly BELOW ankle
             mask_contact: Optional[Tuple[float, float]] = None
             if ankle is not None and ankle.confidence >= self.kp_conf_thresh and mask is not None and mask.sum() > 20:
-                roi_half_w = max(12.0, 0.42 * tibia_px)
+                roi_half_w = max(14.0, 0.45 * local_tibia)
                 x_lo = max(0, int(round(ankle.x - roi_half_w)))
                 x_hi = min(w_img, int(round(ankle.x + roi_half_w)))
                 y_lo = max(0, int(round(ankle.y)))
-                y_hi = min(h_img, int(round(ankle.y + max(expected_ankle_to_sole_px * 2.2, 16.0))))
+                y_hi = min(h_img, int(round(ankle.y + max(local_expected_drop * 2.35, 18.0))))
                 if y_hi > y_lo + 2 and x_hi > x_lo + 2:
-                    foot_roi = mask[y_lo:y_hi, x_lo:x_hi]
+                    foot_roi = (mask[y_lo:y_hi, x_lo:x_hi] > 0).astype(np.uint8)
+                    # Isolate connected component closest to the ankle top-center to reject stray shadow blobs
+                    n_cc, cc_labels = cv2.connectedComponents(foot_roi, connectivity=8)
+                    if n_cc > 2:
+                        ax_rel = int(np.clip(round(ankle.x - x_lo), 0, foot_roi.shape[1] - 1))
+                        best_lbl, best_dist = 0, 1e9
+                        for lbl in range(1, n_cc):
+                            cys, cxs = np.where(cc_labels == lbl)
+                            if len(cys) < 6:
+                                continue
+                            # Distance from component's top pixels to ankle (ax_rel, 0)
+                            d_min = float(np.min(np.hypot(cxs - ax_rel, cys)))
+                            if d_min < best_dist:
+                                best_dist = d_min
+                                best_lbl = lbl
+                        if best_lbl > 0:
+                            foot_roi = (cc_labels == best_lbl).astype(np.uint8)
                     ys, xs = np.where(foot_roi > 0)
                     if len(ys) > 8:
-                        bot_y_rel = float(np.percentile(ys, 98.5))
-                        bot_xs = xs[ys >= bot_y_rel - 2.5]
+                        bot_y_rel = float(np.percentile(ys, 99.2))
+                        bot_xs = xs[ys >= bot_y_rel - 2.0]
                         fx = float(x_lo + np.median(bot_xs)) if len(bot_xs) > 0 else float(ankle.x)
                         fy = float(y_lo + bot_y_rel)
                         mask_contact = (fx, fy)
 
             if wb_contact is not None and mask_contact is not None:
-                # Fuse wholebody sole landmark with mask sole boundary (take ground-side consensus)
-                fy = float(0.5 * wb_contact[1] + 0.5 * mask_contact[1])
+                # Fuse wholebody sole landmark with mask sole boundary (ground-side consensus)
+                fy = float(0.45 * wb_contact[1] + 0.55 * mask_contact[1])
                 fx = float(0.5 * wb_contact[0] + 0.5 * mask_contact[0])
                 foot_pts[side] = (fx, fy)
                 methods_used.append("wholebody_mask_sole_fusion")
@@ -332,14 +394,14 @@ class HeadFootLocalizer:
             elif mask_contact is not None and ankle is not None:
                 drop = mask_contact[1] - ankle.y
                 # Sanity check: ensure drop isn't huge background shadow bleed
-                if drop > 2.3 * expected_ankle_to_sole_px:
-                    fy = float(ankle.y + 1.35 * expected_ankle_to_sole_px)
+                if drop > 2.3 * local_expected_drop:
+                    fy = float(ankle.y + 1.35 * local_expected_drop)
                     foot_pts[side] = (mask_contact[0], fy)
                     methods_used.append("mask_sole_clamped_shadow")
                     warnings.append(f"{side} 脚底区域疑似阴影粘连，已结合小腿比例限幅修正。")
-                elif drop < 0.35 * expected_ankle_to_sole_px:
+                elif drop < 0.35 * local_expected_drop:
                     # Mask clipped at ankle; extrapolate sole below ankle (NEVER leave at ankle!)
-                    fy = float(min(h_img - 1.0, ankle.y + expected_ankle_to_sole_px))
+                    fy = float(min(h_img - 1.0, ankle.y + local_expected_drop))
                     foot_pts[side] = (float(ankle.x), fy)
                     methods_used.append("ankle_to_sole_anatomical_extrapolation")
                 else:
@@ -353,17 +415,21 @@ class HeadFootLocalizer:
                     ankle_drops.append(max(0.0, wb_contact[1] - ankle.y))
             elif ankle is not None and ankle.confidence >= self.kp_conf_thresh:
                 # NEVER use ankle directly — offset down by anatomical malleolus-to-sole distance
-                fy = float(min(h_img - 1.0, ankle.y + expected_ankle_to_sole_px))
+                fy = float(min(h_img - 1.0, ankle.y + local_expected_drop))
                 foot_pts[side] = (float(ankle.x), fy)
                 methods_used.append("ankle_to_sole_anatomical_extrapolation")
-                ankle_drops.append(expected_ankle_to_sole_px)
+                ankle_drops.append(local_expected_drop)
 
         # Fallback if neither ankle was visible: inspect bottom band of mask if not cropped
         left_f, right_f = foot_pts["left"], foot_pts["right"]
+        stride_detected = False
+        weight_bearing_side = "unknown"
+        foot_asym_px = 0.0
+
         if left_f is None and right_f is None:
             if mask is not None and mask.sum() > 30 and not touches_bottom:
                 ys, xs = np.where(mask > 0)
-                bot_y = float(np.percentile(ys, 99.0))
+                bot_y = float(np.percentile(ys, 99.2))
                 bot_xs = xs[ys >= bot_y - 3.0]
                 cx = float(np.median(bot_xs)) if len(bot_xs) > 0 else box.center[0]
                 foot_bottom = (cx, bot_y)
@@ -376,23 +442,47 @@ class HeadFootLocalizer:
                 quality = 0.0
                 warnings.append("脚底定位失败：脚部被遮挡或被画面裁切。")
         else:
-            valid_feet = [p for p in (left_f, right_f) if p is not None]
-            # Ground-contact midpoint: when both feet are visible, average x and use ground-weighted y
-            if len(valid_feet) == 2:
-                fx = 0.5 * (valid_feet[0][0] + valid_feet[1][0])
-                # If one foot is slightly lower (closer to camera or supporting weight), use 0.65*max + 0.35*min
-                y_max = max(valid_feet[0][1], valid_feet[1][1])
-                y_min = min(valid_feet[0][1], valid_feet[1][1])
-                fy = 0.5 * (y_max + y_min) if (y_max - y_min) < 0.03 * max(box.height, 40.0) else (0.65 * y_max + 0.35 * y_min)
+            valid_sides = [(s, p) for s, p in (("left", left_f), ("right", right_f)) if p is not None]
+            # Phase 02.2 Biomechanical Stride & Weight-Bearing Foot Ground-Contact Selector
+            if len(valid_sides) == 2:
+                (_, pt_l), (_, pt_r) = valid_sides[0], valid_sides[1]
+                lower_side, lower_pt = ("left", pt_l) if pt_l[1] >= pt_r[1] else ("right", pt_r)
+                y_max = max(pt_l[1], pt_r[1])
+                y_min = min(pt_l[1], pt_r[1])
+                foot_asym_px = float(y_max - y_min)
+                asym_ratio = foot_asym_px / max(box.height, 40.0)
+                if asym_ratio < 0.025:
+                    # Bilateral level standing
+                    fx = 0.5 * (pt_l[0] + pt_r[0])
+                    fy = 0.5 * (y_max + y_min)
+                    weight_bearing_side = "both"
+                elif asym_ratio < 0.050:
+                    # Slight weight shift / perspective stagger -> favor lower planted foot
+                    fx = 0.5 * (pt_l[0] + pt_r[0])
+                    fy = 0.85 * y_max + 0.15 * y_min
+                    weight_bearing_side = lower_side
+                else:
+                    # Clear mid-stride / one foot lifted off floor -> lock strictly to lower weight-bearing sole!
+                    stride_detected = True
+                    weight_bearing_side = lower_side
+                    fx = float(0.70 * lower_pt[0] + 0.30 * (0.5 * (pt_l[0] + pt_r[0])))
+                    fy = float(y_max)
+                    warnings.append(
+                        f"检测到迈步/单脚抬起姿态（双足高度差 {foot_asym_px:.1f}px），已锁定 {lower_side} 侧较低承重足底作为地面接触点。"
+                    )
                 foot_bottom = (float(fx), float(fy))
             else:
-                foot_bottom = valid_feet[0]
+                weight_bearing_side, foot_bottom = valid_sides[0]
 
             method = methods_used[0] if methods_used else "ankle_to_sole_anatomical_extrapolation"
+            if stride_detected:
+                method = f"{method}_weight_bearing_stride_lock"
             base_q = 0.92 if "mask_sole_ground_contact" in methods_used or "wholebody_mask_sole_fusion" in methods_used else 0.65
-            if len(valid_feet) == 1:
+            if len(valid_sides) == 1:
                 base_q -= 0.12
                 warnings.append("仅可靠定位到单侧脚底，双足平衡支撑信息不完整。")
+            elif stride_detected:
+                base_q -= 0.06
             if touches_bottom:
                 base_q *= 0.25
             quality = float(np.clip(base_q, 0.0, 1.0))
@@ -425,6 +515,9 @@ class HeadFootLocalizer:
             "quality": quality,
             "shoes_detected": shoes_detected,
             "sole_thickness_cm": sole_thickness_cm,
+            "stride_detected": stride_detected,
+            "weight_bearing_side": weight_bearing_side,
+            "foot_vertical_asymmetry_px": foot_asym_px,
             "warnings": warnings,
         }
 

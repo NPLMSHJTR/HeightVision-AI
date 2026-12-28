@@ -146,9 +146,17 @@ class MeasurementQualityEngine:
             if reference.is_grounded_on_floor is False and geometry is not None and geometry.camera_height_source == "unknown":
                 reasons.append("非落地悬浮参照物且相机离地高度未知，缺乏完整三维几何约束。")
 
-        # 9. Depth alignment between person and reference
+        # 9. Depth alignment & 3-way cross-validation between person, reference, and floor
         if measurement_mode == "multiview_geometry":
             depth_score = 0.92
+        elif depth is not None and (depth.floating_feet_suspected or depth.cross_validation_status == "severe_conflict"):
+            depth_score = 0.10
+            reasons.append("检测到人物脚部疑似悬空/站台阶或 PnP-单目深度-Criminisi 严重物理矛盾。")
+            recommendations.append("请确保人物双脚平踏在与参照物相同的真实地面平面，避免站在台阶、坡面或垫高物上。")
+        elif depth is not None and depth.cross_validation_status == "moderate_conflict":
+            depth_score = 0.35
+            reasons.append("PnP、单目深度与地平面几何存在中度冲突，已降低测量可信等级。")
+            recommendations.append("尽量将人物与参照物置于同一水平地面且距离相近位置重新拍摄。")
         elif depth is not None and depth.depth_ratio_person_to_ref is not None:
             disc = depth.depth_discrepancy_ratio
             if disc <= 0.06:
@@ -197,12 +205,15 @@ class MeasurementQualityEngine:
             measurement_mode == "rejected"
             or head_score < 0.20
             or foot_score < 0.20
+            or (depth is not None and (depth.floating_feet_suspected or depth.cross_validation_status == "severe_conflict"))
             or (pose is not None and pose.posture in ("sitting", "crouching"))
             or (pose is not None and pose.occlusion_ratio > 0.55)
             or (geometry is not None and geometry.perspective_distortion_level == "severe" and not geometry.has_real_intrinsics)
         )
         if fatal_defect:
             overall = min(overall, 0.32)
+        elif depth is not None and depth.cross_validation_status == "moderate_conflict":
+            overall = min(overall, 0.48)
         elif measurement_mode == "ai_visual_estimation":
             # Uncalibrated visual estimation can NEVER be graded high_confidence
             overall = min(overall, 0.52)

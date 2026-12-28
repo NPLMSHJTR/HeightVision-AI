@@ -86,13 +86,49 @@ class PoseBatchResult:
 
 
 def check_onnxruntime_cuda_ep() -> Tuple[bool, List[str]]:
-    """Verify whether ONNX Runtime genuinely has CUDAExecutionProvider available (never guess!)."""
+    """Verify whether ONNX Runtime genuinely has CUDAExecutionProvider available (never guess!).
+
+    Calls `ort.preload_dlls()` when present (for PyTorch/CUDA 12-13 shared libraries on Linux/Colab).
+    """
     try:
+        try:
+            import torch  # noqa: F401 - ensures bundled NVIDIA CUDA/cuDNN libs are loaded first
+        except Exception:
+            pass
         import onnxruntime as ort
+        if hasattr(ort, "preload_dlls"):
+            try:
+                ort.preload_dlls()
+            except Exception:
+                pass
         provs = list(ort.get_available_providers())
         return ("CUDAExecutionProvider" in provs), provs
     except Exception:
         return False, []
+
+
+def inspect_rtmlib_active_providers(rtm_model: Any) -> List[str]:
+    """Read actual active ExecutionProviders directly from rtmlib's inner ONNX InferenceSession(s)."""
+    active: List[str] = []
+    candidates: List[Any] = [rtm_model]
+    for attr in ("pose_model", "det_model", "body", "wholebody", "pose", "det"):
+        sub = getattr(rtm_model, attr, None)
+        if sub is not None:
+            candidates.append(sub)
+    if hasattr(rtm_model, "__dict__"):
+        for val in rtm_model.__dict__.values():
+            if val is not None and val not in candidates:
+                candidates.append(val)
+    for obj in candidates:
+        sess = obj if hasattr(obj, "get_providers") else getattr(obj, "session", None)
+        if sess is not None and hasattr(sess, "get_providers"):
+            try:
+                for p in sess.get_providers():
+                    if str(p) not in active:
+                        active.append(str(p))
+            except Exception:
+                pass
+    return active
 
 
 def _angle_between_deg(v1: np.ndarray, v2: np.ndarray) -> float:
@@ -310,6 +346,20 @@ class PoseEstimator:
                 rtm_backend = "onnxruntime"
                 cls = Wholebody if backend == "rtmlib_wholebody" else Body
                 self._model = cls(mode=weights, backend=rtm_backend, device=rtm_dev)
+                # Phase 02.2 STRICT PROVIDER AUDIT: verify inner ONNX session.get_providers() directly!
+                session_provs = inspect_rtmlib_active_providers(self._model)
+                if session_provs:
+                    if "CUDAExecutionProvider" in session_provs and rtm_dev == "cuda":
+                        self.execution_provider = "CUDAExecutionProvider"
+                        self.device = "cuda"
+                    else:
+                        if rtm_dev == "cuda":
+                            self._load_warnings.append(
+                                f"Requested CUDAExecutionProvider for RTMPose, but live ONNX session active providers={session_provs}; "
+                                "fell back to CPUExecutionProvider!"
+                            )
+                        self.execution_provider = session_provs[0]
+                        self.device = "cpu"
                 self.backend = backend
                 return
             if backend == "hf_vitpose":

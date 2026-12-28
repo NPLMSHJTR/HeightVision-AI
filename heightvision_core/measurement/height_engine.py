@@ -270,6 +270,27 @@ class HeightMeasurementEngine:
         # --- Track A: Reference-Calibrated Estimators ---
         calibrated_usable = False
         calibration_basis_parts: List[str] = []
+        # Pre-compute anthropometric visual prior for independent 3-way physical sanity cross-validation
+        anthro_est, anthro_unc, anthro_detail = self._estimate_anthropometric_visual_prior(
+            pose, head_foot, person_h_rect
+        )
+        cross_val_report: Dict[str, Any] = {
+            "status": depth.cross_validation_status,
+            "floating_feet_suspected": bool(depth.floating_feet_suspected),
+            "raw_monocular_depth_ratio": depth.raw_monocular_depth_ratio,
+            "effective_monocular_depth_ratio": depth.effective_monocular_depth_ratio,
+            "pnp_depth_ratio": depth.pnp_depth_ratio,
+            "criminisi_z_ratio": None,
+            "pnp_vs_monocular_discrepancy": depth.pnp_vs_monocular_discrepancy,
+            "foot_floor_depth_jump": depth.foot_floor_depth_jump,
+            "criminisi_height_cm": None,
+            "pnp_compensated_height_cm": None,
+            "monocular_ref_height_cm": None,
+            "coplanar_height_cm": None,
+            "anthropometric_prior_cm": round(float(anthro_est), 2) if anthro_est is not None else None,
+            "notes": list(depth.cross_validation_notes),
+        }
+        fatal_cross_val_rejection: Optional[str] = None
 
         if requested_mode != "ai_visual_estimation" and reference is not None and reference.known_height_cm and reference.pixel_height >= 16.0:
             # Rectified reference height
@@ -285,6 +306,16 @@ class HeightMeasurementEngine:
                 rb_w = warp_point(ref_bot_xy, rect_H)
                 ref_h_rect = float(max(5.0, abs(rb_w[1] - rt_w[1])))
 
+            h_coplanar_probe = float(reference.known_height_cm * (person_h_rect / max(1.0, ref_h_rect)))
+            cross_val_report["coplanar_height_cm"] = round(h_coplanar_probe, 2)
+            mono_ratio_for_cv = (
+                depth.effective_monocular_depth_ratio
+                if depth.effective_monocular_depth_ratio is not None
+                else depth.raw_monocular_depth_ratio
+            )
+            if mono_ratio_for_cv is not None and not depth.suspended_reference_anomaly:
+                cross_val_report["monocular_ref_height_cm"] = round(h_coplanar_probe * mono_ratio_for_cv, 2)
+
             disc = depth.depth_discrepancy_ratio
             non_grounded_unverified = (
                 (reference.is_grounded_on_floor is False or reference.placement_type == "handheld")
@@ -295,6 +326,8 @@ class HeightMeasurementEngine:
                 depth.same_depth_plane is None
                 and disc <= 0.08
                 and not depth.suspended_reference_anomaly
+                and not depth.floating_feet_suspected
+                and depth.cross_validation_status != "severe_conflict"
                 and not non_grounded_unverified
             )
             if non_grounded_unverified and depth.same_depth_plane is not True:
@@ -310,10 +343,149 @@ class HeightMeasurementEngine:
                     "solvePnP 位姿未通过内参/尺度核验 (reference_pose_valid=False)，禁止仅凭重投影误差小认定身高测量准确。"
                 )
 
+            # Pre-compute Criminisi probe for independent 3-way PnP × Raw Monocular × Criminisi cross-validation
+            ref_on_ground = bool(
+                reference.is_grounded_on_floor is True and reference.ground_contact_confidence >= 0.60
+            )
+            ground_usable = (not geometry.ground_plane_uncertain) or (
+                geometry.has_real_intrinsics and abs(geometry.estimated_pitch_deg or 0.0) <= 22.0
+            )
+            h_crim_probe: Optional[float] = None
+            crim_z_ratio: Optional[float] = None
+            c_hy_used: Optional[float] = None
+            if geometry.horizon_line_y is not None and ref_on_ground and ground_usable:
+                if rect_H is not None and geometry.principal_point is not None:
+                    c_ptop, c_pbot = p_head_rect, p_foot_rect
+                    c_rtop, c_rbot = warp_point(ref_top_xy, rect_H), warp_point(ref_bot_xy, rect_H)
+                    c_hy, c_hslope, c_vp = float(geometry.principal_point[1]), 0.0, None
+                else:
+                    c_ptop, c_pbot = head_foot.head_top_xy, head_foot.foot_bottom_xy
+                    c_rtop, c_rbot = ref_top_xy, ref_bot_xy
+                    c_hy, c_hslope, c_vp = geometry.horizon_line_y, geometry.horizon_slope, geometry.vertical_vanishing_point
+                c_hy_used = c_hy
+                d_br_check = float(c_rbot[1] - c_hy)
+                d_bp_check = float(c_pbot[1] - c_hy)
+                if d_br_check > 10.0 and d_bp_check > 10.0:
+                    crim_z_ratio = float(d_br_check / d_bp_check)
+                    cross_val_report["criminisi_z_ratio"] = round(crim_z_ratio, 4)
+                h_crim_probe = criminisi_single_view_height(
+                    person_top=c_ptop,
+                    person_bottom=c_pbot,
+                    ref_top=c_rtop,
+                    ref_bottom=c_rbot,
+                    ref_height_cm=reference.known_height_cm,
+                    horizon_y=c_hy,
+                    horizon_slope=c_hslope,
+                    vertical_vp=c_vp,
+                )
+                if h_crim_probe is not None:
+                    cross_val_report["criminisi_height_cm"] = round(h_crim_probe, 2)
+
+            # Independent 3-Way Cross-Validation: PnP vs Raw Monocular Depth vs Criminisi (+ Anthropometric Floor Guard)
+            floating_feet_conflict = bool(depth.floating_feet_suspected)
+            severe_geometry_conflict = (depth.cross_validation_status == "severe_conflict")
+
+            # Check 1: Criminisi floor-assumed depth ratio vs independent raw monocular depth ratio
+            mono_informative = depth.cross_validation_status != "monocular_depth_uninformative"
+            if (
+                crim_z_ratio is not None
+                and mono_ratio_for_cv is not None
+                and mono_informative
+                and not depth.suspended_reference_anomaly
+            ):
+                crim_vs_mono_gap = (crim_z_ratio - mono_ratio_for_cv) / max(1e-5, crim_z_ratio)
+                if crim_z_ratio >= 1.20 and mono_ratio_for_cv <= 1.08 and crim_vs_mono_gap >= 0.16:
+                    floating_feet_conflict = True
+                    note = (
+                        f"三向交叉验证发现脚部悬空/站台阶冲突：Criminisi 地平面深度比={crim_z_ratio:.2f} "
+                        f"(推算身高 {h_crim_probe:.1f}cm) 与原始单目深度比={mono_ratio_for_cv:.2f} 方向矛盾 (差 {crim_vs_mono_gap*100:.1f}%)！"
+                    )
+                    cross_val_report["notes"].append(note)
+                    warnings.append(note)
+                    if crim_vs_mono_gap >= 0.22 or (h_crim_probe is not None and h_crim_probe > 210.0):
+                        severe_geometry_conflict = True
+
+            # Check 2: Anatomical + Coplanar floor-contact sanity guard (independent of monocular depth noise!)
+            # If Criminisi inflates height into extreme range (>212 cm and >22% above anthropometric prior)
+            # while coplanar scale (Z_p ≈ Z_r) closely agrees with normal anatomy AND foot is well above ref floor line,
+            # the floor-contact assumption is physically contradicted (e.g. standing on a step/box at same depth as ruler).
+            if (
+                not floating_feet_conflict
+                and crim_z_ratio is not None
+                and crim_z_ratio >= 1.22
+                and h_crim_probe is not None
+                and h_crim_probe >= 212.0
+                and anthro_est is not None
+            ):
+                crim_vs_anthro = (h_crim_probe - anthro_est) / max(1.0, anthro_est)
+                cop_vs_anthro = abs(h_coplanar_probe - anthro_est) / max(1.0, anthro_est)
+                mono_not_far = (mono_ratio_for_cv is None) or (mono_ratio_for_cv <= 1.12)
+                if crim_vs_anthro >= 0.22 and cop_vs_anthro <= 0.14 and mono_not_far:
+                    floating_feet_conflict = True
+                    severe_geometry_conflict = True
+                    note = (
+                        f"三向物理交叉验证拦截脚部非接地异常：Criminisi 推算 {h_crim_probe:.1f}cm（交比深度比 {crim_z_ratio:.2f}）"
+                        f"严重偏离人体解剖比例先验 ({anthro_est:.1f}cm, +{crim_vs_anthro*100:.1f}%)，而同深度比例 ({h_coplanar_probe:.1f}cm) 正常，"
+                        "表明人物脚底未落在参考地面平面（悬空/站台阶）！"
+                    )
+                    cross_val_report["notes"].append(note)
+                    warnings.append(note)
+
+            if floating_feet_conflict:
+                depth.floating_feet_suspected = True
+                cross_val_report["floating_feet_suspected"] = True
+                depth.cross_validation_status = "severe_conflict" if severe_geometry_conflict else "moderate_conflict"
+                cross_val_report["status"] = depth.cross_validation_status
+                depth.same_depth_plane = None
+                same_plane = False
+                if severe_geometry_conflict:
+                    fatal_cross_val_rejection = "floating_feet_or_non_floor_contact_contradiction"
+            elif severe_geometry_conflict:
+                cross_val_report["status"] = "severe_conflict"
+                same_plane = False
+                fatal_cross_val_rejection = "pnp_monocular_criminisi_physical_contradiction"
+
+            # If severe physical contradiction detected, REJECT output instead of fabricating a false height!
+            if fatal_cross_val_rejection is not None:
+                q_rej = self.quality.evaluate("rejected", seg, pose, head_foot, reference, geometry, depth, None)
+                return PersonMeasurementOutput(
+                    person_id=person_id,
+                    measurement_mode="rejected",
+                    estimated_height_cm=None,
+                    prediction_interval_cm=None,
+                    confidence=round(q_rej.overall_score, 4),
+                    head_top=[round(head_foot.head_top_xy[0], 2), round(head_foot.head_top_xy[1], 2)],
+                    foot_bottom=[round(head_foot.foot_bottom_xy[0], 2), round(head_foot.foot_bottom_xy[1], 2)],
+                    reference_object=reference.to_dict(),
+                    calibration_quality={
+                        "has_real_intrinsics": geometry.has_real_intrinsics,
+                        "calibration_quality_score": round(geometry.calibration_quality_score, 4),
+                        "perspective_quality_score": round(geometry.perspective_quality_score, 4),
+                        "camera_height_source": geometry.camera_height_source,
+                        "cross_validation": cross_val_report,
+                    },
+                    measurement_quality=q_rej.to_dict(),
+                    warnings=list(dict.fromkeys(warnings)),
+                    processing_time_ms=(time.perf_counter() - t0) * 1000.0,
+                    measurement_status="rejected",
+                    calibration_basis="PnP、原始单目深度与 Criminisi 地平面几何三向交叉验证检测到严重物理矛盾（疑似脚部悬空/站台阶），已安全拒识。",
+                    calibration_method="rejected",
+                    rejection_reason=fatal_cross_val_rejection,
+                    model_confidence=round(model_conf, 4),
+                    model_versions=dict(model_versions or {}),
+                    error_sources=list(dict.fromkeys(q_rej.reasons + cross_val_report["notes"])),
+                    bbox=box.to_dict(),
+                    segmentation=seg.to_dict() if seg else None,
+                    pose=pose.to_dict(),
+                    head_foot_detail=head_foot.to_dict(),
+                    depth_analysis=depth.to_dict(),
+                    relative_pixel_height=person_h_raw,
+                )
+
             # Estimator A1: Coplanar / Planar Homography Calibrated Scale
             # STRICT GUARD: NEVER use direct pixel ratio if person & reference are NOT verified at the same depth!
             if same_plane and (geometry.suitable_for_metric_measurement or geometry.has_real_intrinsics):
-                h_coplanar = float(reference.known_height_cm * (person_h_rect / max(1.0, ref_h_rect)))
+                h_coplanar = h_coplanar_probe
                 ref_px_unc_frac = 1.5 / max(10.0, ref_h_rect)
                 hf_px_unc_frac = 2.5 / max(30.0, person_h_rect)
                 size_unc_frac = max(0.005, 1.0 - reference.size_reliability) * 0.25
@@ -363,76 +535,35 @@ class HeightMeasurementEngine:
                                 )
                             )
 
-            # Estimator A2: Criminisi Single-View Metrology (valid ONLY when reference is verified grounded on floor!)
-            ref_on_ground = bool(
-                reference.is_grounded_on_floor is True and reference.ground_contact_confidence >= 0.60
-            )
-            ground_usable = (not geometry.ground_plane_uncertain) or (
-                geometry.has_real_intrinsics and abs(geometry.estimated_pitch_deg or 0.0) <= 22.0
-            )
-            if geometry.horizon_line_y is not None and ref_on_ground and ground_usable:
-                # Use rectified level-camera coordinates whenever pitch/roll homography is available!
-                if rect_H is not None and geometry.principal_point is not None:
-                    c_ptop, c_pbot = p_head_rect, p_foot_rect
-                    c_rtop, c_rbot = warp_point(ref_top_xy, rect_H), warp_point(ref_bot_xy, rect_H)
-                    c_hy, c_hslope, c_vp = float(geometry.principal_point[1]), 0.0, None
-                else:
-                    c_ptop, c_pbot = head_foot.head_top_xy, head_foot.foot_bottom_xy
-                    c_rtop, c_rbot = ref_top_xy, ref_bot_xy
-                    c_hy, c_hslope, c_vp = geometry.horizon_line_y, geometry.horizon_slope, geometry.vertical_vanishing_point
-
-                # Floating-feet / non-ground-contact consistency guard:
-                # If person's foot is significantly above reference floor line (d_br/d_bp > 1.22)
-                # while visual depth says person & reference are at the SAME depth, feet may be off the ground!
-                d_br_check = float(c_rbot[1] - c_hy)
-                d_bp_check = float(c_pbot[1] - c_hy)
-                floating_feet_conflict = False
-                if (
-                    d_br_check > 10.0
-                    and d_bp_check > 10.0
-                    and depth.depth_ratio_person_to_ref is not None
-                    and not depth.suspended_reference_anomaly
-                ):
-                    crim_z_ratio = d_br_check / d_bp_check
-                    if crim_z_ratio > 1.22 and depth.depth_ratio_person_to_ref <= 1.08:
-                        floating_feet_conflict = True
-                        warnings.append(
-                            f"检测到脚部可能悬空或未接触参考地面平面（地平面交比深度比={crim_z_ratio:.2f} 与视觉深度比={depth.depth_ratio_person_to_ref:.2f} 冲突），已禁用地平面交比放大！"
-                        )
-
-                if not floating_feet_conflict:
-                    h_crim = criminisi_single_view_height(
-                        person_top=c_ptop,
-                        person_bottom=c_pbot,
-                        ref_top=c_rtop,
-                        ref_bottom=c_rbot,
-                        ref_height_cm=reference.known_height_cm,
-                        horizon_y=c_hy,
-                        horizon_slope=c_hslope,
-                        vertical_vp=c_vp,
+            # Estimator A2: Criminisi Single-View Metrology (valid ONLY when reference is verified grounded on floor
+            # and passed 3-way floating-feet cross-validation!)
+            if h_crim_probe is not None and not floating_feet_conflict and depth.cross_validation_status != "severe_conflict":
+                unc_crim = float(2.0 if geometry.has_real_intrinsics else 4.8)
+                if not same_plane:
+                    unc_crim += 1.2
+                raw_predictions.append(
+                    ModelPredictionRecord(
+                        estimator_name="criminisi_single_view_metrology",
+                        mode="reference_calibrated",
+                        height_cm=h_crim_probe,
+                        uncertainty_cm=unc_crim,
+                        weight=0.92 * geometry.perspective_quality_score * reference.size_reliability * reference.ground_contact_confidence,
+                        details={"horizon_y": round(float(c_hy_used or 0.0), 2), "rectified_frame": rect_H is not None},
                     )
-                    if h_crim is not None:
-                        unc_crim = float(2.0 if geometry.has_real_intrinsics else 4.8)
-                        if not same_plane:
-                            unc_crim += 1.2
-                        raw_predictions.append(
-                            ModelPredictionRecord(
-                                estimator_name="criminisi_single_view_metrology",
-                                mode="reference_calibrated",
-                                height_cm=h_crim,
-                                uncertainty_cm=unc_crim,
-                                weight=0.92 * geometry.perspective_quality_score * reference.size_reliability * reference.ground_contact_confidence,
-                                details={"horizon_y": round(c_hy, 2), "rectified_frame": rect_H is not None},
-                            )
-                        )
-                        calibration_basis_parts.append("Criminisi 单视图地平面交比几何标定（消除同地平面深度差）")
-                        calibrated_usable = True
+                )
+                calibration_basis_parts.append("Criminisi 单视图地平面交比几何标定（消除同地平面深度差）")
+                calibrated_usable = True
 
             # Estimator A3: Metric / solvePnP Depth-Ratio Compensated Scaling
-            # PHASE 02.1 STRICT PHYSICS GUARD:
-            # NEVER apply affine relative inverse depth (`relative_affine_inverse`) or unverified solvePnP
-            # with unknown camera height to scale non-coplanar / suspended references!
-            if depth.depth_ratio_person_to_ref is not None and not same_plane:
+            # PHASE 02.1 / 02.2 STRICT PHYSICS GUARD:
+            # NEVER apply affine relative inverse depth (`relative_affine_inverse`), unverified solvePnP,
+            # or floor-assumed PnP ratio when floating-feet / cross-validation conflict is active!
+            if (
+                depth.depth_ratio_person_to_ref is not None
+                and not same_plane
+                and not floating_feet_conflict
+                and depth.cross_validation_status != "severe_conflict"
+            ):
                 z_ratio = depth.depth_ratio_person_to_ref
                 is_metric_depth = depth.depth_type == "metric_meters"
                 is_verified_pnp = (
@@ -443,6 +574,17 @@ class HeightMeasurementEngine:
                 )
                 if (is_metric_depth or is_verified_pnp) and not depth.suspended_reference_anomaly:
                     h_depth_comp = float(reference.known_height_cm * (person_h_rect / max(1.0, ref_h_rect)) * z_ratio)
+                    cross_val_report["pnp_compensated_height_cm"] = round(h_depth_comp, 2)
+                    # Cross-check PnP-compensated height vs Criminisi height when both exist
+                    if h_crim_probe is not None and abs(h_depth_comp - h_crim_probe) / max(1.0, h_crim_probe) > 0.12:
+                        depth.cross_validation_status = "moderate_conflict"
+                        cross_val_report["status"] = "moderate_conflict"
+                        note = (
+                            f"PnP 深度补偿 ({h_depth_comp:.1f}cm) 与 Criminisi ({h_crim_probe:.1f}cm) 偏差超 12%，"
+                            "已降低测量可信等级。"
+                        )
+                        cross_val_report["notes"].append(note)
+                        warnings.append(note)
                     unc_dc = float(np.clip(2.8 + 14.0 * disc, 2.8, 14.0))
                     raw_predictions.append(
                         ModelPredictionRecord(
@@ -454,6 +596,7 @@ class HeightMeasurementEngine:
                             details={
                                 "depth_type": depth.depth_type,
                                 "depth_ratio_Zp_over_Zr": round(z_ratio, 4),
+                                "raw_monocular_depth_ratio": round(depth.raw_monocular_depth_ratio, 4) if depth.raw_monocular_depth_ratio is not None else None,
                                 "depth_discrepancy_ratio": round(disc, 4),
                                 "camera_height_source": geometry.camera_height_source,
                             },
@@ -487,9 +630,6 @@ class HeightMeasurementEngine:
                 )
 
         # Estimator C2: Anthropometric Cranial & Skeletal Proportions Visual Prior
-        anthro_est, anthro_unc, anthro_detail = self._estimate_anthropometric_visual_prior(
-            pose, head_foot, person_h_rect
-        )
         if anthro_est is not None:
             raw_predictions.append(
                 ModelPredictionRecord(
@@ -603,6 +743,7 @@ class HeightMeasurementEngine:
                 "ground_plane_uncertain": geometry.ground_plane_uncertain,
                 "reference_is_grounded": reference.is_grounded_on_floor if reference else None,
                 "reference_pose_valid": reference.reference_pose_valid if reference else None,
+                "cross_validation": cross_val_report,
                 "conformal_interval_calibrated": bool(self.conformal_calibrator and self.conformal_calibrator.is_fitted),
                 "before_rectification_cm": before_rect_cm,
                 "after_rectification_cm": round(est_h, 2) if (final_mode == "reference_calibrated" and est_h) else None,

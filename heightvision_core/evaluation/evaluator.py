@@ -655,10 +655,20 @@ class HeightEvaluationEngine:
                 groups.setdefault(key, []).append(s)
             return {k: self._compute_regression_stats(v) for k, v in sorted(groups.items())}
 
-        # FIXED Phase 02 subset rule: filter strictly by INPUT condition (never drop rejected samples!)
+        # FIXED Phase 02 / 02.2 subset rule: filter strictly by INPUT condition AND domain isolation!
+        # NEVER mix real_photo into synthetic_3d calibrated_good_condition_subset!
+        synth_3d_samples = [s for s in labeled if s.data_domain == "calibrated_3d_pinhole_projection"]
+        real_domain_samples = [s for s in samples if s.data_domain == "real_photo"]
+        real_domain_labeled = [s for s in real_domain_samples if s.actual_height_cm is not None]
+        real_mode_a = [s for s in real_domain_labeled if s.measurement_mode == "reference_calibrated"]
+        real_mode_b = [s for s in real_domain_labeled if s.measurement_mode == "ai_visual_estimation"]
+
+        # When evaluating mixed domains, compute calibrated_good_condition_subset on synthetic 3D domain
+        # separately from real_photo so real_photo and synthetic MAE/RMSE are NEVER conflated.
+        good_base = synth_3d_samples if synth_3d_samples else labeled
         good_subset = [
             s
-            for s in labeled
+            for s in good_base
             if s.is_calibrated_good_condition
             and s.body_pose == "standing_straight"
             and s.occlusion_level in ("none", "light")
@@ -679,12 +689,9 @@ class HeightEvaluationEngine:
 
         hf_metrics = compute_head_foot_localization_metrics(samples)
 
-        # Phase 02.1 6-Stratum Reporting Breakdown (Groups A-F strictly separated)
-        real_domain_samples = [s for s in samples if s.data_domain == "real_photo"]
-        real_domain_labeled = [s for s in real_domain_samples if s.actual_height_cm is not None]
-        synth_3d_samples = [s for s in labeled if s.data_domain == "calibrated_3d_pinhole_projection"]
+        # Phase 02.1 / 02.2 6-Stratum Reporting Breakdown (Groups A-F strictly separated; ZERO synthetic+real mixing)
         strata_groups: Dict[str, List[EvaluationSample]] = {}
-        for s in labeled:
+        for s in synth_3d_samples:
             if s.reporting_stratum and s.reporting_stratum != "unspecified":
                 strata_groups.setdefault(s.reporting_stratum, []).append(s)
 
@@ -698,21 +705,49 @@ class HeightEvaluationEngine:
         phase02_1_strata["E_synthetic_3d_pinhole_domain"] = {
             **self._compute_regression_stats(synth_3d_samples),
             "head_foot_localization": compute_head_foot_localization_metrics(synth_3d_samples),
+            "data_domain": "calibrated_3d_pinhole_projection",
         }
         phase02_1_strata["F_real_photo_domain"] = {
             **self._compute_regression_stats(real_domain_labeled),
+            "data_domain": "real_photo",
             "total_input_samples": len(real_domain_samples),
+            "labeled_samples": len(real_domain_labeled),
             "excluded_unlabeled_samples": len(real_domain_samples) - len(real_domain_labeled),
-            "policy_note": "无真实身高标签的真实公开照片严格排除在 MAE/RMSE 统计之外。",
+            "mode_a_calibrated_metrics": self._compute_regression_stats(real_mode_a),
+            "mode_b_ai_visual_estimation_metrics": self._compute_regression_stats(real_mode_b),
+            "head_foot_localization": compute_head_foot_localization_metrics(real_domain_labeled),
+            "policy_note": (
+                "独立 real_photo 真实摄影分层：严禁与合成 3D 针孔投影数据混合计算 MAE/RMSE；"
+                "无真实身高标签的实拍照片严格排除出误差指标；Mode A（物理标定）与 Mode B（无参照物 AI 视觉估算）独立分列。"
+            ),
         }
 
+        distinct_labeled_domains = sorted({s.data_domain for s in labeled})
         return {
             "integrity_audit": integrity,
+            "domain_isolation_audit": {
+                "strict_domain_isolation_enforced": True,
+                "synthetic_and_real_mixed_in_domain_strata": False,
+                "labeled_domains_present": distinct_labeled_domains,
+                "synthetic_3d_labeled_count": len(synth_3d_samples),
+                "real_photo_labeled_count": len(real_domain_labeled),
+                "real_photo_unlabeled_excluded_count": len(real_domain_samples) - len(real_domain_labeled),
+            },
             "total_input_samples": len(samples),
             "labeled_samples_evaluated": len(labeled),
             "excluded_unlabeled_samples": len(unlabeled),
             "unlabeled_exclusion_policy": "严格遵守评测规范：无真实身高标签的图像不计入身高误差准确率指标。",
-            "overall_height_metrics": overall,
+            "overall_height_metrics": (
+                self._compute_regression_stats(synth_3d_samples)
+                if (synth_3d_samples and real_domain_labeled)
+                else overall
+            ),
+            "overall_height_metrics_scope": (
+                "calibrated_3d_pinhole_projection_only (strictly isolated from real_photo)"
+                if (synth_3d_samples and real_domain_labeled)
+                else (distinct_labeled_domains[0] if len(distinct_labeled_domains) == 1 else "all_labeled")
+            ),
+            "real_photo_domain_summary": phase02_1_strata["F_real_photo_domain"],
             "calibrated_good_condition_subset": good_stats,
             "phase01_challenge_target_check": {
                 "mae_target_cm": self.CHALLENGE_MAE_TARGET_CM,

@@ -172,6 +172,11 @@ class HeadFootLocalization:
     foot_quality_score: float = 0.0
     shoes_detected: Optional[bool] = None
     estimated_sole_thickness_cm: float = 0.0
+    # Phase 02.2 biomechanical stride & cranial scale diagnostics
+    stride_detected: bool = False
+    weight_bearing_side: str = "both"  # both | left | right | unknown
+    foot_vertical_asymmetry_px: float = 0.0
+    cranial_scale_source: str = "unknown"
 
     pixel_height_raw: float = 0.0
     pixel_height_crown_to_sole: float = 0.0
@@ -199,6 +204,10 @@ class HeadFootLocalization:
             "foot_quality_score": round(float(self.foot_quality_score), 4),
             "shoes_detected": self.shoes_detected,
             "estimated_sole_thickness_cm": round(float(self.estimated_sole_thickness_cm), 2),
+            "stride_detected": bool(self.stride_detected),
+            "weight_bearing_side": self.weight_bearing_side,
+            "foot_vertical_asymmetry_px": round(float(self.foot_vertical_asymmetry_px), 2),
+            "cranial_scale_source": self.cranial_scale_source,
             "pixel_height_raw": round(float(self.pixel_height_raw), 2),
             "pixel_height_crown_to_sole": round(float(self.pixel_height_crown_to_sole), 2),
             "manually_adjusted": bool(self.manually_adjusted),
@@ -360,10 +369,17 @@ class DepthAnalysisResult:
     depth_discrepancy_ratio: float = 0.0  # |Z_p - Z_r| / max(Z_p, Z_r)
     same_depth_plane: Optional[bool] = None
     depth_confidence: float = 0.0
-    # Phase 02 strict depth type & anomaly detection
+    # Phase 02 / 02.2 strict depth type, raw monocular preservation & 3-way cross-validation
     depth_type: str = "relative_affine_inverse"  # metric_meters | relative_affine_inverse | geometric_ground_proxy | solvepnp_3d
     suspended_reference_anomaly: bool = False
+    raw_monocular_depth_ratio: Optional[float] = None  # NEVER overwritten by pnp_depth_ratio
+    effective_monocular_depth_ratio: Optional[float] = None  # Base-floor fallback if thin ruler blended with wall
     pnp_depth_ratio: Optional[float] = None
+    foot_floor_depth_jump: Optional[float] = None  # (floor_behind_foot - person_depth) / max(...)
+    pnp_vs_monocular_discrepancy: Optional[float] = None
+    cross_validation_status: str = "not_applicable"  # consistent | moderate_conflict | severe_conflict | not_applicable
+    floating_feet_suspected: bool = False
+    cross_validation_notes: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -377,7 +393,14 @@ class DepthAnalysisResult:
             "foot_depth": round(float(self.foot_depth), 4) if self.foot_depth is not None else None,
             "reference_median_depth": round(float(self.reference_median_depth), 4) if self.reference_median_depth is not None else None,
             "depth_ratio_person_to_ref": round(float(self.depth_ratio_person_to_ref), 4) if self.depth_ratio_person_to_ref is not None else None,
+            "raw_monocular_depth_ratio": round(float(self.raw_monocular_depth_ratio), 4) if self.raw_monocular_depth_ratio is not None else None,
+            "effective_monocular_depth_ratio": round(float(self.effective_monocular_depth_ratio), 4) if self.effective_monocular_depth_ratio is not None else None,
             "pnp_depth_ratio": round(float(self.pnp_depth_ratio), 4) if self.pnp_depth_ratio is not None else None,
+            "foot_floor_depth_jump": round(float(self.foot_floor_depth_jump), 4) if self.foot_floor_depth_jump is not None else None,
+            "pnp_vs_monocular_discrepancy": round(float(self.pnp_vs_monocular_discrepancy), 4) if self.pnp_vs_monocular_discrepancy is not None else None,
+            "cross_validation_status": self.cross_validation_status,
+            "floating_feet_suspected": bool(self.floating_feet_suspected),
+            "cross_validation_notes": list(self.cross_validation_notes),
             "depth_discrepancy_ratio": round(float(self.depth_discrepancy_ratio), 4),
             "same_depth_plane": self.same_depth_plane,
             "suspended_reference_anomaly": bool(self.suspended_reference_anomaly),
