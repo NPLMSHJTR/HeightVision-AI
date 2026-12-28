@@ -1,0 +1,41 @@
+HeightVision AI Phase 02.1 Automated Test Results
+Local Python: <PYTHON_ENV> (pytest -v -p no:cacheprovider)
+Cloud Colab Tesla T4 Run (Cell 1 of 12_phase02_1_independent_revalidation.ipynb): 29 passed in 16.36s
+================================================================================
+============================= test session starts =============================
+platform win32 -- Python 3.12.7, pytest-7.4.4, pluggy-1.0.0 -- <PYTHON_ENV>
+rootdir: <PROJECT_ROOT>
+plugins: anyio-4.2.0
+collecting ... collected 29 items
+
+heightvision_core/tests/test_core_modules.py::test_dataset_person_leakage_blocked PASSED [  3%]
+heightvision_core/tests/test_core_modules.py::test_head_foot_never_uses_nose_or_ankle_directly PASSED [  6%]
+heightvision_core/tests/test_core_modules.py::test_reference_detector_a4_and_checkerboard PASSED [ 10%]
+heightvision_core/tests/test_core_modules.py::test_criminisi_single_view_metrology_eliminates_depth_difference PASSED [ 13%]
+heightvision_core/tests/test_core_modules.py::test_depth_mismatch_guard_refuses_direct_pixel_ratio PASSED [ 17%]
+heightvision_core/tests/test_core_modules.py::test_multiview_triangulation_exact_3d_height PASSED [ 20%]
+heightvision_core/tests/test_core_modules.py::test_fusion_rejects_outlier_and_preserves_trace PASSED [ 24%]
+heightvision_core/tests/test_core_modules.py::test_evaluation_excludes_unlabeled_and_computes_metrics PASSED [ 27%]
+heightvision_core/tests/test_core_modules.py::test_multilayer_render_and_pdf_generation PASSED [ 31%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_01_grounded_1m_ruler_recovers_camera_height_and_exact_stature PASSED [ 34%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_02_grounded_doorframe_recovers_camera_height_and_stature PASSED [ 37%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_03_suspended_a4_never_estimates_camera_height_or_collapses_stature PASSED [ 41%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_04_suspended_checkerboard_and_zero_reproj_unverified_intrinsics_guard PASSED [ 44%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_05_handheld_reference_forces_ungrounded_and_degrades_quality PASSED [ 48%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_06_person_ref_different_depth_grounded_vs_suspended PASSED [ 51%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_07_unknown_camera_height_never_invents_hardcoded_140m PASSED [ 55%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_08_incorrect_ground_contact_state_detected_and_overridden PASSED [ 58%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_09_camera_tilt_rectification_and_uncertain_ground_plane PASSED [ 62%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_10_physical_consistency_varying_suspended_ref_height_invariant_camera_height PASSED [ 65%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_11_attribute_sample_selector_separates_complete_vs_edge_cropped PASSED [ 68%]
+heightvision_core/tests/test_phase02_1_geometry_and_selection.py::test_12_conformal_width_audit_and_six_stratum_reporting PASSED [ 72%]
+heightvision_core/tests/test_phase02_upgrades.py::test_phase02_fixed_good_subset_rejection_and_csv_export PASSED [ 75%]
+heightvision_core/tests/test_phase02_upgrades.py::test_conformal_calibrator_blocks_test_leakage PASSED [ 79%]
+heightvision_core/tests/test_phase02_upgrades.py::test_detection_nms_softnms_wbf_and_grouped_metrics PASSED [ 82%]
+heightvision_core/tests/test_phase02_upgrades.py::test_head_foot_localization_metrics PASSED [ 86%]
+heightvision_core/tests/test_phase02_upgrades.py::test_smart_pose_router_triggers_and_ort_ep_check PASSED [ 89%]
+heightvision_core/tests/test_phase02_upgrades.py::test_solvepnp_exact_3d_distance_and_checkerboard_scale_guard PASSED [ 93%]
+heightvision_core/tests/test_phase02_upgrades.py::test_suspended_reference_anomaly_and_coplanar_homography_guard PASSED [ 96%]
+heightvision_core/tests/test_phase02_upgrades.py::test_phase02_five_grade_quality_section9_schema_and_gpu_scheduler PASSED [100%]
+
+============================= 29 passed in 7.10s ==============================

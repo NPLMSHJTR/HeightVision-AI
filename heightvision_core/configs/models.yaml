@@ -1,0 +1,125 @@
+# HeightVision AI — Phase 01 Model & Dual-GPU Registry Configuration
+version: "0.1.0"
+phase: "phase_01"
+
+runtime_profiles:
+  local_gpu:
+    name: "local_rtx_gpu"
+    device: "auto"  # cuda if available else cpu
+    precision: "fp16"
+    max_vram_gb: 8.0
+    preferred_detector: "yolo11n"
+    preferred_segmenter: "yolo11n-seg"
+    preferred_pose: "yolo11n-pose"
+    preferred_depth: "depth_anything_v2_small"
+  colab_cloud_gpu:
+    name: "colab_cloud_gpu"
+    device: "cuda"
+    precision: "fp16"
+    max_vram_gb: 15.0
+    preferred_detector: "yolo11m"
+    preferred_segmenter: "sam2_b"
+    preferred_pose: "vitpose_base"
+    preferred_depth: "depth_anything_v2_base"
+
+models:
+  detection:
+    yolo11n:
+      backend: "ultralytics"
+      weights: "yolo11n.pt"
+      input_size: 640
+      conf_threshold: 0.30
+      iou_threshold: 0.45
+      version: "11.0"
+    yolo11m:
+      backend: "ultralytics"
+      weights: "yolo11m.pt"
+      input_size: 640
+      conf_threshold: 0.30
+      iou_threshold: 0.45
+      version: "11.0"
+    rtdetr_l:
+      backend: "ultralytics"
+      weights: "rtdetr-l.pt"
+      input_size: 640
+      conf_threshold: 0.35
+      version: "1.0"
+    rtdetr_hf:
+      backend: "huggingface"
+      weights: "PekingU/rtdetr_r50vd"
+      conf_threshold: 0.40
+      version: "r50vd"
+    opencv_hog:
+      backend: "opencv"
+      weights: "HOGDescriptor_DefaultPeopleDetector"
+      conf_threshold: 0.10
+      version: "legacy_cpu_fallback"
+
+  segmentation:
+    sam2_b:
+      backend: "ultralytics_sam2"
+      weights: "sam2_b.pt"
+      version: "2.0-base"
+    sam2_t:
+      backend: "ultralytics_sam2"
+      weights: "sam2_t.pt"
+      version: "2.0-tiny"
+    yolo11n_seg:
+      backend: "ultralytics"
+      weights: "yolo11n-seg.pt"
+      input_size: 640
+      conf_threshold: 0.30
+      version: "11.0"
+    yolo11m_seg:
+      backend: "ultralytics"
+      weights: "yolo11m-seg.pt"
+      input_size: 640
+      conf_threshold: 0.30
+      version: "11.0"
+    grabcut_fallback:
+      backend: "opencv"
+      weights: "GrabCut_Refined"
+      version: "1.0"
+
+  pose:
+    yolo11n_pose:
+      backend: "ultralytics"
+      weights: "yolo11n-pose.pt"
+      input_size: 640
+      version: "11.0"
+    yolo11m_pose:
+      backend: "ultralytics"
+      weights: "yolo11m-pose.pt"
+      input_size: 640
+      version: "11.0"
+    rtmpose_m:
+      backend: "rtmlib"
+      weights: "rtmpose-m-body7"
+      mode: "balanced"
+      version: "m-256x192"
+    vitpose_base:
+      backend: "huggingface"
+      weights: "usyd-community/vitpose-base-simple"
+      version: "base-simple"
+
+  depth:
+    depth_anything_v2_small:
+      backend: "huggingface"
+      weights: "depth-anything/Depth-Anything-V2-Small-hf"
+      is_metric: false
+      version: "v2-small"
+    depth_anything_v2_base:
+      backend: "huggingface"
+      weights: "depth-anything/Depth-Anything-V2-Base-hf"
+      is_metric: false
+      version: "v2-base"
+    depth_anything_v2_metric_indoor:
+      backend: "huggingface"
+      weights: "depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf"
+      is_metric: true
+      version: "v2-metric-indoor-s"
+    geometric_ground_depth:
+      backend: "opencv_geometry"
+      weights: "GroundPlane_Monocular_Projection"
+      is_metric: false
+      version: "1.0"

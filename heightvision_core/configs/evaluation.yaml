@@ -1,0 +1,38 @@
+# HeightVision AI — Evaluation & Quality Gate Configuration
+
+phase01_challenge_targets:
+  # Engineering goal ONLY on well-calibrated, full-body, good-condition independent test set.
+  # Never claimed without actual empirical verification.
+  calibrated_fullbody_mae_cm_target: 3.0
+  calibrated_fullbody_rmse_cm_target: 5.0
+
+quality_thresholds:
+  high_confidence_min: 0.78
+  medium_confidence_min: 0.55
+  low_confidence_min: 0.35
+  # Below 0.35 -> unreliable ("无法可靠测量")
+
+geometry_guards:
+  max_depth_discrepancy_for_direct_scale: 0.08      # 8% depth diff requires depth-ratio correction
+  max_depth_discrepancy_for_metric_claim: 0.25      # >25% uncalibrated depth mismatch -> downgrade/refuse metric claim
+  max_pitch_deg_without_rectification: 12.0
+  max_pitch_deg_for_reliable_measurement: 30.0
+  min_reference_pixel_height: 24.0
+  min_person_pixel_height: 80.0
+
+fusion_rules:
+  max_relative_conflict_pct: 0.08                   # >8% discrepancy across models flags conflict
+  mad_outlier_z_threshold: 2.5
+  min_agreement_for_high_confidence: 0.80
+
+quality_weights:
+  body_completeness: 0.14
+  head_localization: 0.12
+  foot_localization: 0.12
+  occlusion_free: 0.10
+  reference_detection: 0.12
+  reference_size_reliability: 0.08
+  camera_calibration: 0.08
+  perspective_correction: 0.08
+  depth_alignment: 0.08
+  multi_model_consistency: 0.08

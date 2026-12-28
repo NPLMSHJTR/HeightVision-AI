@@ -1,0 +1,78 @@
+# Physical Reference Object Catalog (Standard Metric Dimensions)
+# size_reliability reflects manufacturing standardization (1.0 = calibrated metrology standard)
+
+reference_objects:
+  a4_paper:
+    display_name: "A4 标准打印纸 (ISO 216)"
+    width_cm: 21.0
+    height_cm: 29.7
+    aspect_ratio: 1.4142
+    size_reliability: 0.96
+    tolerance_cm: 0.2
+    notes: "ISO 216 严格标准尺寸，适合近景/中景平面标定；需避免折叠或明显倾斜。"
+
+  bank_card:
+    display_name: "标准银行卡 / 身份证 (ISO/IEC 7810 ID-1)"
+    width_cm: 8.56
+    height_cm: 5.398
+    aspect_ratio: 1.5858
+    size_reliability: 0.98
+    tolerance_cm: 0.05
+    notes: "尺寸极为精确，但物理尺寸较小，在远距离全身拍摄中像素占比低，量化误差增大。"
+
+  door_frame:
+    display_name: "标准室内门框"
+    width_cm: 80.0
+    height_cm: 205.0
+    aspect_ratio: 2.5625
+    size_reliability: 0.72
+    tolerance_cm: 5.0
+    notes: "建筑门框常见高度在 200-210cm 之间；若未实测门框高度，标定存在约 2-3% 系统偏差。"
+
+  ruler_100cm:
+    display_name: "1 米标尺 / 身高标尺"
+    width_cm: 4.0
+    height_cm: 100.0
+    aspect_ratio: 25.0
+    size_reliability: 0.99
+    tolerance_cm: 0.1
+    notes: "高精度计量参照物，垂直放置于人物同平面时标定误差最小。"
+
+  ruler_30cm:
+    display_name: "30cm 常规直尺"
+    width_cm: 3.2
+    height_cm: 30.0
+    aspect_ratio: 9.375
+    size_reliability: 0.95
+    tolerance_cm: 0.1
+    notes: "适合近距离或中距离标定。"
+
+  checkerboard:
+    display_name: "OpenCV 棋盘格标定板"
+    width_cm: 24.0
+    height_cm: 18.0
+    square_size_cm: 3.0
+    pattern_cols: 8
+    pattern_rows: 6
+    aspect_ratio: 1.3333
+    size_reliability: 0.995
+    tolerance_cm: 0.05
+    notes: "可同时求解相机内参、畸变系数与精确平面单应性矩阵。"
+
+  aruco_marker:
+    display_name: "ArUco 基准标定码 (DICT_4X4_50)"
+    width_cm: 20.0
+    height_cm: 20.0
+    aspect_ratio: 1.0
+    size_reliability: 0.995
+    tolerance_cm: 0.05
+    notes: "支持亚像素角点检测与 6-DoF solvePnP 姿态估计。"
+
+  custom:
+    display_name: "用户自定义已知尺寸参照物"
+    width_cm: null
+    height_cm: null
+    aspect_ratio: null
+    size_reliability: 0.85
+    tolerance_cm: 1.0
+    notes: "由用户输入实际物理宽高（厘米），可靠性取决于用户测量精度。"

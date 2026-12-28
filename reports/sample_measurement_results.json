@@ -1,0 +1,171 @@
+{
+  "source": "Google Colab Pro Tesla T4 GPU real execution (HeightVision_Phase01_Colab.ipynb)",
+  "hardware": {
+    "timestamp_utc": "2026-12-28T07:40:01.812698+00:00",
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python_version": "3.13.18",
+    "opencv_version": "4.14.0",
+    "numpy_version": "2.4.6",
+    "pytorch_version": "2.14.1+cu130",
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "gpu_name": "Tesla T4",
+    "gpu_vram_total_mb": 14912.7,
+    "gpu_vram_free_mb": 14807.8,
+    "onnxruntime_version": "1.32.0",
+    "onnxruntime_providers": ["AzureExecutionProvider", "CPUExecutionProvider"],
+    "ultralytics_version": "8.4.264",
+    "transformers_version": "5.24.1",
+    "is_google_colab": true,
+    "google_drive_mounted": false
+  },
+  "model_benchmarks": {
+    "detection": {
+      "yolo11n": {"status": "ok", "backend": "ultralytics_yolo", "device": "cuda", "images_tested": 5, "mean_latency_ms": 30.57, "p95_latency_ms": 55.08, "max_vram_mb": 227.49, "total_persons_detected": 10, "mean_persons_per_image": 2.0, "mean_crowd_overlap": 0.0751},
+      "yolo11m": {"status": "ok", "backend": "ultralytics_yolo", "device": "cuda", "images_tested": 5, "mean_latency_ms": 28.77, "p95_latency_ms": 33.03, "max_vram_mb": 345.99, "total_persons_detected": 10, "mean_persons_per_image": 2.0, "mean_crowd_overlap": 0.0733},
+      "rtdetr_l": {"status": "ok", "backend": "ultralytics_rtdetr", "device": "cuda", "images_tested": 5, "mean_latency_ms": 53.0, "p95_latency_ms": 56.63, "max_vram_mb": 490.06, "total_persons_detected": 10, "mean_persons_per_image": 2.0, "mean_crowd_overlap": 0.0736}
+    },
+    "segmentation": {
+      "yolo11n_seg": {"status": "ok", "backend": "ultralytics_yolo_seg", "device": "cuda", "mean_latency_ms": 84.47, "max_vram_mb": 478.15, "mean_mask_area_px": 65128.1, "agreement_vs_sam2_iou": 0.9023, "agreement_vs_sam2_dice": 0.9482},
+      "yolo11m_seg": {"status": "ok", "backend": "ultralytics_yolo_seg", "device": "cuda", "mean_latency_ms": 105.44, "max_vram_mb": 612.29, "mean_mask_area_px": 66730.8, "agreement_vs_sam2_iou": 0.9027, "agreement_vs_sam2_dice": 0.9486},
+      "sam2_t": {"status": "ok", "backend": "ultralytics_sam2", "device": "cuda", "mean_latency_ms": 146.66, "max_vram_mb": 1066.32, "mean_mask_area_px": 64002.5}
+    },
+    "pose": {
+      "yolo11n_pose": {"status": "ok", "backend": "ultralytics_pose", "device": "cuda", "mean_latency_ms": 20.27, "max_vram_mb": 794.9, "mean_keypoint_confidence": 0.5912, "mean_keypoint_visibility": 0.6824},
+      "yolo11m_pose": {"status": "ok", "backend": "ultralytics_pose", "device": "cuda", "mean_latency_ms": 30.96, "max_vram_mb": 919.71, "mean_keypoint_confidence": 0.5545, "mean_keypoint_visibility": 0.5824},
+      "rtmpose_m": {"status": "ok", "backend": "rtmlib_wholebody", "device": "cuda", "mean_latency_ms": 1193.2, "max_vram_mb": 859.21, "mean_keypoint_confidence": 0.7197, "mean_keypoint_visibility": 0.9765},
+      "vitpose_base": {"status": "ok", "backend": "hf_vitpose", "device": "cuda", "mean_latency_ms": 62.99, "max_vram_mb": 902.55, "mean_keypoint_confidence": 0.7343, "mean_keypoint_visibility": 0.9059}
+    },
+    "depth": {
+      "depth_anything_v2_small": {"status": "ok", "backend": "hf_depth", "device": "cuda", "mean_latency_ms": 102.6, "max_vram_mb": 798.47},
+      "depth_anything_v2_base": {"status": "ok", "backend": "hf_depth", "device": "cuda", "mean_latency_ms": 208.39, "max_vram_mb": 1200.47}
+    }
+  },
+  "onnx_export": {
+    "status": "ok",
+    "path": "reports/yolo11n_heightvision.onnx",
+    "opset": 17,
+    "input_shape": [1, 3, 640, 640],
+    "size_bytes": 10653059
+  },
+  "pdf_report": {
+    "exists": true,
+    "size_bytes": 237913
+  },
+  "sample_section6_outputs": [
+    {
+      "image_id": "cal_02_standing_ruler",
+      "ground_truth_cm": 163.5,
+      "person_id": "person_001",
+      "measurement_mode": "reference_calibrated",
+      "estimated_height_cm": 161.98,
+      "prediction_interval_cm": [152.1, 171.86],
+      "confidence": 0.8742,
+      "head_top": [691.0, 424.39],
+      "foot_bottom": [699.75, 843.28],
+      "warnings": ["检测到疑似帽子/蓬松头饰，已区分外轮廓与真实颅顶（补偿约 7.4px）。", "人物与参照物不在同一深度平面 (深度比 Z_p/Z_r≈1.14)，需结合几何/深度补偿，测量误差将增大。"],
+      "processing_time_ms": 319.98
+    },
+    {
+      "image_id": "cal_06_standing_ruler2",
+      "ground_truth_cm": 159.0,
+      "person_id": "person_001",
+      "measurement_mode": "reference_calibrated",
+      "estimated_height_cm": 158.64,
+      "prediction_interval_cm": [148.37, 168.91],
+      "confidence": 0.8973,
+      "head_top": [697.5, 426.15],
+      "foot_bottom": [707.0, 897.5],
+      "warnings": ["人物与参照物不在同一深度平面 (深度比 Z_p/Z_r≈1.15)，需结合几何/深度补偿，测量误差将增大。"],
+      "processing_time_ms": 321.74
+    },
+    {
+      "image_id": "cal_08_standing_checker2",
+      "ground_truth_cm": 171.5,
+      "person_id": "person_001",
+      "measurement_mode": "reference_calibrated",
+      "estimated_height_cm": 169.72,
+      "prediction_interval_cm": [162.63, 176.82],
+      "confidence": 0.9269,
+      "head_top": [776.0, 393.36],
+      "foot_bottom": [700.0, 875.0],
+      "warnings": [],
+      "processing_time_ms": 326.64
+    },
+    {
+      "image_id": "cal_10_diff_depth_ground",
+      "ground_truth_cm": 180.0,
+      "note": "Person at Z=4.8m vs 1m ruler at Z=3.2m (50% depth difference eliminated via Criminisi single-view metrology)",
+      "person_id": "person_001",
+      "measurement_mode": "reference_calibrated",
+      "estimated_height_cm": 178.38,
+      "prediction_interval_cm": [170.91, 185.86],
+      "confidence": 0.45,
+      "head_top": [680.0, 396.86],
+      "foot_bottom": [689.25, 783.22],
+      "warnings": ["检测到疑似帽子/蓬松头饰，已区分外轮廓与真实颅顶（补偿约 4.9px）。", "人物与参照物存在显著深度差异 (深度比 Z_p/Z_r≈2.19, 偏差 54.3%)，禁止直接使用简单像素比例换算真实身高！"],
+      "processing_time_ms": 325.68
+    },
+    {
+      "image_id": "cal_11_no_reference",
+      "ground_truth_cm": 173.0,
+      "person_id": "person_001",
+      "measurement_mode": "ai_visual_estimation",
+      "estimated_height_cm": 157.14,
+      "prediction_interval_cm": [135.39, 178.89],
+      "confidence": 0.52,
+      "head_top": [706.5, 394.57],
+      "foot_bottom": [698.5, 832.8],
+      "warnings": ["当前为 B 模式 AI 视觉估算，未经过真实物理参照物标定。"],
+      "processing_time_ms": 319.53
+    },
+    {
+      "image_id": "cal_14_multiperson_diff_depth",
+      "note": "Near 165cm person @ 3.3m (463.9px) vs Far 185cm person @ 4.7m (406.9px) — correctly ranked Far taller person #1!",
+      "persons": [
+        {"person_id": "person_001", "ground_truth_cm": 165.0, "measurement_mode": "reference_calibrated", "estimated_height_cm": 148.93, "relative_pixel_height": 463.85, "confidence": 0.32},
+        {"person_id": "person_002", "ground_truth_cm": 185.0, "measurement_mode": "reference_calibrated", "estimated_height_cm": 184.66, "relative_pixel_height": 406.90, "confidence": 0.45}
+      ],
+      "ranking_order": ["person_002 (184.66cm)", "person_001 (148.93cm)"],
+      "processing_time_ms": 350.74
+    },
+    {
+      "image_id": "multiview_2cam_triangulation",
+      "ground_truth_cm": 178.2,
+      "person_id": "person_001",
+      "measurement_mode": "multiview_geometry",
+      "estimated_height_cm": 178.2,
+      "prediction_interval_cm": [176.63, 179.77],
+      "confidence": 0.96,
+      "reprojection_error_px": 0.0,
+      "processing_time_ms": 0.69
+    },
+    {
+      "image_id": "real_bus_multiperson",
+      "ground_truth_cm": null,
+      "note": "Unlabeled real COCO/Ultralytics photo — excluded from accuracy MAE/RMSE; multi-person comparison strictly marked relative_image_pixel_height (px)",
+      "person_count": 4,
+      "comparison_type": "relative_image_pixel_height",
+      "is_real_metric_ranking": false,
+      "depth_spread_ratio": 0.2453,
+      "persons": [
+        {"person_id": "person_001", "measurement_mode": "rejected", "estimated_height_cm": null, "confidence": 0.32},
+        {"person_id": "person_002", "measurement_mode": "ai_visual_estimation", "estimated_height_cm": 182.15, "confidence": 0.52},
+        {"person_id": "person_003", "measurement_mode": "ai_visual_estimation", "estimated_height_cm": 157.51, "confidence": 0.52},
+        {"person_id": "person_004", "measurement_mode": "rejected", "estimated_height_cm": null, "confidence": 0.32}
+      ],
+      "processing_time_ms": 466.48
+    },
+    {
+      "image_id": "real_zidane_sport",
+      "ground_truth_cm": null,
+      "note": "Unlabeled real photo with both athletes' feet cropped at frame bottom — engine correctly rejected both!",
+      "person_count": 2,
+      "persons": [
+        {"person_id": "person_001", "measurement_mode": "rejected", "estimated_height_cm": null, "confidence": 0.32},
+        {"person_id": "person_002", "measurement_mode": "rejected", "estimated_height_cm": null, "confidence": 0.32}
+      ],
+      "processing_time_ms": 346.18
+    }
+  ]
+}

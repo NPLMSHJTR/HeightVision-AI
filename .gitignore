@@ -1,0 +1,7 @@
+﻿__pycache__/
+*.pyc
+.pytest_cache/
+reports/local_vision_parity.ts.pt
+reports/local_smoke_report.pdf
+reports/local_cv_verify.json
+reports/local_gpu_verify.json
