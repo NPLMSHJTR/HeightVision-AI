@@ -1,4 +1,2 @@
-# Mark Colab notebooks and generated reports as documentation/generated
-# so repository language statistics accurately reflect Python source code.
-notebooks/**/*.ipynb linguist-documentation
+*.ipynb linguist-documentation
 reports/** linguist-generated
