@@ -4,110 +4,96 @@
 
 [简体中文](README.md) | **English**
 
-[![Status](https://img.shields.io/badge/Status-Experimental-orange)](reports/phase04_open_issues.md)
-[![Version](https://img.shields.io/badge/Tag-v0.4.0--experimental-yellow)](https://github.com/NPLMSHJTR/HeightVision-AI/releases/tag/v0.4.0-experimental)
-[![Tests](https://img.shields.io/badge/Unit_Tests-64%2F64_Passed-brightgreen)](heightvision_core/tests/)
+[![Status](https://img.shields.io/badge/Status-Experimental-orange)](PHASE05_FINAL_REPORT.md)
+[![Version](https://img.shields.io/badge/Tag-v0.5.0--experimental-yellow)](https://github.com/NPLMSHJTR/HeightVision-AI/releases/tag/v0.5.0-experimental)
+[![Tests](https://img.shields.io/badge/Unit_Tests-75%2F75_Passed-brightgreen)](heightvision_core/tests/)
 [![Python](https://img.shields.io/badge/Python-3.11_%7C_3.12-blue)](.github/workflows/ci.yml)
-[![Compute](https://img.shields.io/badge/Compute-RTX_4060_Zero--Leak_%7C_Colab_T4_%7C_CPU-blueviolet)](docs/WINDOWS_DEPLOYMENT.md)
+[![Compute](https://img.shields.io/badge/Compute-RTX_4060_441fps_%7C_Colab_T4_CUDA_12.65x_%7C_CPU-blueviolet)](docs/WINDOWS_DEPLOYMENT.md)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
 </div>
 
 > [!WARNING]
-> **Experimental Pre-Release Disclosure (`v0.4.0-experimental` — NOT Production Ready)**  
-> HeightVision AI has completed **Phase 04 (Real-World Ground Truth Infrastructure, Scenario-Adaptive Localization, Multi-View Bundle Adjustment & Reliability Calibration)**, while maintaining full scientific transparency on open gaps:
-> 1. **Domain 2 (Real-Photo Calibrated Mode A) currently has `n = 0` samples**: across an audit of 18 public datasets, none freely provides real RGB photographs + independent stadiometer ground truth + camera intrinsics/physical reference without manual academic approval. We ship a complete self-capture protocol, `ground_truth_schema.json`, and `GroundTruthCaptureKit`, and **never present synthetic 3D pinhole results (MAE `2.003–2.218 cm`) or SMPL meshes as real-photo Mode A stadiometer accuracy**;
-> 2. **Head-Top / Foot-Bottom P95 ≤ 10 px is NOT yet met**: at `1280×960`, Group A head P95 is `17.14 px` and foot P95 is `41.85 px` (all 23 scenes: `61.22 / 53.41 px`). We deliver the local offline `HeightVisionAnnotationTool` to build a 200+ double-blind human-annotated pixel ground-truth set for targeted fine-tuning;
-> 3. **Real-Photo Mode B (Uncalibrated Visual Estimation)**: on 21 real adults (`UniqueData`, 19 measured / 2 cropped cleanly rejected), strict `person_id`-grouped 5-fold OOF calibration achieves **`6.866 cm` MAE** (zero-target-fit fusion baseline: `10.695 cm`), and every Mode B output remains explicitly labeled **`LOW_CONFIDENCE_ESTIMATE`** (`suitable_for_actual_measurement = false`).
+> **Experimental Pre-Release Disclosure (`v0.5.0-experimental` — NOT Production Ready)**  
+> HeightVision AI has completed **Phase 05 (Real-World Validation & Precision Calibration)** while upholding strict scientific honesty:
+> 1. **Domain 2 (Real-World Mode A) strictly remains `n = 0 (WAITING FOR REAL DATA)`**: collecting 30–50 real subjects with calibrated stadiometers is a field-capture goal, NEVER auto-synthesized data. We ship the full P0 GroundTruthCaptureKit & schema, **never claim synthetic 3D accuracy as real-world accuracy**, and **never pre-promise 2 cm real-photo MAE** before an independent real test set exists;
+> 2. **Dual-Annotator Real Pixel Boundary Dataset remains `WAITING FOR HUMAN ANNOTATION`**: we prioritized building the P1 18-landmark dual-annotator & 3rd-party arbitration system (explicitly separating anatomical skull crown vs visible hair apex and heel/toe/outsole/ground contact vs ankle, with a 6× live pixel loupe offline UI) as the foundation for driving real-photo Head/Foot P95 ≤ 10 px;
+> 3. **Real-World Mode B (Uncalibrated AI Estimation)**: on 21 real adults (`UniqueData`, 19 valid / 2 cropped safely rejected), strict `person_id`-grouped 5-fold OOF achieves **`6.866 cm` MAE** (95% Bootstrap CI **`[4.215, 10.019] cm`**, Split-Conformal ECE **`0.0268`**) and is strictly badged **`AI ESTIMATE`** — never disguised as a verified physical measurement.
 
 ---
 
-## 1. 🎮 System Requirements (PC-Game-Style Hardware Tiers)
+## 1. 📊 Phase 05 Five-Domain Benchmarks & Hardware Telemetry (Inline Charts)
 
-To help any developer or researcher immediately see what runs smoothly on their machine without OOM crashes, here are three hardware tiers verified on real devices:
+![Phase 05 Five-Domain & Selective Risk Curve](reports/phase05_charts/phase05_five_domain_and_risk_curve.png)
 
-| Tier | 🟢 Minimum (CPU Fallback / Audit) | 🔵 Recommended (Local Offline GPU — **RTX 4060 Verified**) | 🟣 Enthusiast / Research Full-Fusion |
+![Phase 05 Mode B Calibration & RTX 4060 Batch Performance](reports/phase05_charts/phase05_calibration_and_rtx4060_batch.png)
+
+> Strict invariant: **`cross_domain_mae_pooled = false`** — synthetic and real-photograph MAE are **never** pooled. Identical numbers verified on both local hardware and Colab Pro Tesla T4. See **[PHASE05_FINAL_REPORT.md](PHASE05_FINAL_REPORT.md)** and [2-Page Audit PDF](reports/phase05_full_evaluation_report.pdf) *(if GitHub's online PDF iframe times out, click Download / Raw or inspect the inline PNG charts above)*.
+
+| Isolated Domain | Status | Total | Meas / Rej | MAE (cm) | 95% Bootstrap CI | RMSE (cm) | 95% Coverage | AURC (cm) |
+|---|---|---:|---:|---:|---|---:|---:|---:|
+| **Domain 1: Synthetic 3D** | `EVALUATED` | 23 | 17 / 6 | **2.218** | `[1.357, 3.269]` | **3.073** | **94.12%** | **2.238** |
+| **Domain 2: Real-World Mode A** | **`WAITING_FOR_REAL_DATA`** | **0** | 0 / 0 | N/A | N/A | N/A | N/A | N/A |
+| **Domain 3: Real-World Mode B** *(UniqueData 5-fold OOF)* | `EVALUATED` *(AI Estimate)* | 21 | 19 / 2 | **6.866** | `[4.215, 10.019]` | **9.284** | **94.74%** | **7.419** |
+| **Domain 4: Multi-View Mode C** *(Phase 05 Live)* | `EVALUATED` | 10 | 6 / 4 | **0.092** | `[0.013, 0.198]` | **0.148** | **100.0%** | **0.033** |
+| **Domain 5: Occlusion & Difficult Poses** | `EVALUATED` | 6 | 1 / 5 | **0.920** | N/A (`n=1`) | **0.920** | **100.0%** | **0.920** |
+
+---
+
+## 2. 🎮 System Requirements (PC-Game-Style Hardware Tiers)
+
+| Tier | 🟢 Minimum (CPU Fallback / Audit) | 🔵 Recommended (Local Offline GPU — **RTX 4060 Verified**) | 🟣 Enthusiast / Research Full-Fusion (**Colab T4 Verified**) |
 |---|---|---|---|
-| **Use Case** | Full **64-test suite**, ArUco/checkerboard/PnP/Criminisi/Multi-View BA geometry, and `HeightVisionAnnotationTool` | 100% offline local high-precision single/multi-person measurement & Desktop API with **0.0 MB VRAM leak** | Full detection/segmentation/depth + **RTMPose WholeBody-133 CUDA EP** fusion & 5-domain benchmarks |
-| **CPU** | 4+ cores (Intel i5 / Ryzen 5 / Apple M1+) | 6+ cores (Intel i5-12400 / Ryzen 5 5600+) | 8+ cores (Intel i7 / Ryzen 7 / Cloud vCPU) |
-| **RAM** | **8 GB** | **16 GB** | **32 GB** (or Cloud ≥ 12 GB RAM) |
-| **GPU** | None required (CPU Fallback / Apple Silicon MPS) | **NVIDIA RTX 3060 / RTX 4060 (≥ 8 GB VRAM)** | **RTX 4080 / 4090 (16–24 GB)** or Cloud **Tesla T4 / L4** |
-| **Verified Benchmark** | Windows / Linux / macOS CPU (64 tests in ~6s) | **RTX 4060 8GB**: `2770 MB` stack (3 cycles) & `5212 MB` w/ RTMPose budget (2 cycles) → **`0.0 MB` drift**, FP16 diff `0.0024` | **Colab Pro Tesla T4 16GB**: full 5-domain eval + `4352 MB` 3-cycle leak test → **`0.0 MB` drift** |
+| **Use Case** | Full **75-test suite**, 18-landmark offline annotator, 10-page Desktop Lab UI & geometry/BA engines | 100% offline local batch processing (1/10/100 imgs) & Desktop API with **0.0 MB VRAM leak** | Full neural stack + **RTMPose WholeBody-133 CUDA EP (`12.65×` speedup)** & 5-domain validation |
+| **CPU** | 4+ cores (i5 / Ryzen 5 / Apple M1+) | 6+ cores (i5-12400 / Ryzen 5 5600+) | 8+ cores / Cloud vCPU |
+| **RAM** | **8 GB** | **16 GB** | **32 GB** (Cloud ≥ 12 GB RAM) |
+| **GPU** | None required (CPU Fallback / Apple MPS) | **NVIDIA RTX 3060 / RTX 4060 (≥ 8 GB VRAM)** | **RTX 4080 / 4090 (16–24 GB)** or **Tesla T4 / L4** |
+| **Phase 05 Verified Telemetry** | Windows / Linux / macOS CPU (75 tests in `7.03s`) | **RTX 4060 8GB**: Batch 100 **`2.26 ms/img` (`441.4 img/s`)**, FP32/FP16 diff `1e-7 / 6.2e-5`, 5-cycle drift **`0.0 MB`** | **Colab T4 16GB**: ORT `1.32.0` CUDA EP RTMPose **`69.0 ms` (`12.65×`)**, 75 tests `14.03s`, 5-cycle drift **`0.0 MB`** |
 | **Software** | Python 3.11 / 3.12 + NumPy / OpenCV | Windows 10/11 or Linux + CUDA 12.x + PyTorch CUDA | CUDA 12.x/13.0 + PyTorch CUDA + `onnxruntime-gpu` |
-| **Disk Space** | ~1.5 GB | ~4–6 GB (including model caches) | ~8–12 GB (full model zoo + evaluation assets) |
 
 ### ☁️ Low-Spec Laptop or No Dedicated NVIDIA GPU? Use Free Cloud GPUs!
 
-If your machine has integrated graphics, < 8 GB VRAM, or limited disk space, we strongly recommend running the repository on cloud GPUs:
-
-1. **Google Colab (Recommended, Zero Local Disk Usage)**: Free tier includes **NVIDIA Tesla T4 (16 GB VRAM)**; Colab Pro offers L4/A100. Open [`notebooks/phase04/01_phase04_full_evaluation.ipynb`](notebooks/phase04/01_phase04_full_evaluation.ipynb), select a GPU runtime, and press `Ctrl+F9` to reproduce the full evaluation end-to-end;
-2. **Kaggle Notebooks (Free Alternative)**: ~30 hours/week of free **Tesla T4 × 2 / P100 GPU** quota;
-3. **Lightning AI / AutoDL / Cloud GPU Instances**: Pay-as-you-go 16–24 GB GPUs for larger batch experiments.
+1. **Google Colab (Recommended, Zero Local Disk Usage)**: Free tier provides **Tesla T4 (16 GB VRAM)**. Open [`notebooks/phase05/01_phase05_full_validation.ipynb`](notebooks/phase05/01_phase05_full_validation.ipynb), select T4 GPU, and press `Ctrl+F9` to reproduce all 75 tests, RTMPose CUDA EP `12.65×` speedup, and 5-domain evaluation;
+2. **Kaggle Notebooks (Free Alternative)**: ~30 hours/week of free **Tesla T4 × 2 / P100 GPU**.
 
 > [!NOTE]
-> **🔒 Privacy & Colab Account Isolation Notice**  
-> Public Colab links in this repository only point to open-source GitHub code. **When any visitor opens a Colab notebook, Google launches a brand-new, isolated temporary VM under the visitor's own Google account and quota** — it has **zero access** to the repository author's (or anyone else's) Google account, Google Drive, or local files. Likewise, both `HeightVisionDesktopAPI` and `HeightVisionAnnotationTool` default to **100% local offline execution** and never upload private photos without explicit authorization.
+> **🔒 Privacy & Colab Account Isolation**: Opening a public Colab notebook launches an isolated temporary VM strictly under **the visitor's own Google account and quota** — zero access to the repository author's Google Drive, account, or local machine. All capture, annotation, and desktop lab tools default to **100% local offline execution**.
 
 ---
 
-## 2. 🗺️ Phased Engineering Evolution (Phase 01 → Phase 04)
+## 3. 🗺️ Phased Engineering Evolution (Phase 01 → Phase 05)
 
-HeightVision AI was built through **six disciplined R&D iterations** (*Design → Implement → Cloud GPU Benchmark → Forensic Audit → Root-Cause Fix → Independent Revalidation*; see full chronicle in **[docs/PHASE_ROADMAP.md](docs/PHASE_ROADMAP.md)**):
+Full history in **[docs/PHASE_ROADMAP.md](docs/PHASE_ROADMAP.md)**:
 
-| Phase | Tag / Milestone | Core Breakthroughs & Forensic Fixes | Key Reports & Notebooks |
+| Phase | Tag | Core Engineering Breakthroughs | Reports & Notebooks |
 |---|---|---|---|
-| **Phase 01** | `phase01-baseline` | 15-module core engine, 5 public dataset profiles, Gradio workbench; honestly exposed 50% uncalibrated interval coverage | [Phase 01 Colab](notebooks/HeightVision_Phase01_Colab.ipynb) · [Audit JSON](reports/phase01_reaudit/phase01_reaudit_summary.json) |
-| **Phase 02** | Audit & Stress Suite | `YOLO11m + RT-DETR-L` WBF, two-stage `SAM 2`, `ViTPose` SmartPoseRouter, 17 stress scenarios; **uncovered 3 deep geometry/selection bugs** | [Code Audit](reports/phase02_code_audit_report.md) · [Phase 02 vs 01](reports/phase02_vs_phase01_comparison.md) |
-| **Phase 02.1** | `v0.2.1-experimental` | Grounding contract (`is_grounded_on_floor`), fixed homography tilt signs, attribute-driven `PersonSampleSelector` (3D MAE `23.63 → 7.67 cm`) | [Phase 02.1 PDF](reports/phase02_1_cloud_run/phase02_1_final_evaluation_report.pdf) |
-| **Phase 02.2** | `v0.2.2-experimental` | 3-way depth cross-validation (`t17` elevated step 100% blocked), proven RTMPose CUDA `13.31×` speedup, first isolated real-photo domain | [Phase 02.2 PDF](reports/phase02_2_cloud_run/phase02_2_final_evaluation_report.pdf) · [4-Stage Comparison](reports/phase02_2_four_stage_comparison.md) |
-| **Phase 03** | `v0.3.0-experimental` | RTMPose WholeBody-133 CUDA fusion (`101.39 ms`, `0.0000 px`), `RealWorldGeometryEngine`, live AWS S3 Amazon BodyM audit (`n=2,505`), 3D MAE `2.531 cm` | [Phase 03 PDF](reports/phase03_full_evaluation_report.pdf) · [12 Modular NBs](notebooks/phase03/) |
-| **Phase 04** *(Current)* | **`v0.4.0-experimental`** | **18-field `ground_truth_schema.json` + `GroundTruthCaptureKit`; offline HTML5 `HeightVisionAnnotationTool` (dual-annotator κ/IoU/px QA); 14-scenario head/foot (`t07` below-knee occlusion 100% rejected, high-heel FP `9→2/21`); 9-factor Mode A error propagation; Mode B pediatric OOD guard + 5-variant `person_id`-isolated ablation (`6.866 cm` OOF MAE); pure-NumPy Huber-LM Multi-View Bundle Adjustment + strict unscaled-SfM rejection; 8-factor PAVA isotonic `MeasurementReliabilityEngine` + `HeightVisionDesktopAPI` + RTX 4060/T4 zero-leak proof + 64/64 tests** | **[Phase 04 PDF](reports/phase04_full_evaluation_report.pdf)** · **[5-Domain Comparison](reports/phase04_cross_domain_comparison.md)** · **[Phase 04 Colab](notebooks/phase04/01_phase04_full_evaluation.ipynb)** |
+| **Phase 01–02.2** | `phase01` → `v0.2.2-experimental` | 15-module baseline → uncovered 3 geometry/selection bugs → 3-way depth cross-validation (100% `t17` guard) → first isolated real-photo domain | [Phase 02.2 PDF](reports/phase02_2_cloud_run/phase02_2_final_evaluation_report.pdf) |
+| **Phase 03** | `v0.3.0-experimental` | RTMPose WholeBody-133 CUDA integration, `RealWorldGeometryEngine`, live AWS S3 Amazon BodyM audit, Mode B redesign (3D MAE `2.531 cm`) | [Phase 03 PDF](reports/phase03_full_evaluation_report.pdf) |
+| **Phase 04** | `v0.4.0-experimental` | 18-field schema, offline HTML5 annotator, `t07` below-knee occlusion 100% rejected, pure-NumPy Mode C BA, 8-factor PAVA reliability, RTX 4060/T4 zero-leak | [Phase 04 PDF](reports/phase04_full_evaluation_report.pdf) |
+| **Phase 05** *(Current)* | **`v0.5.0-experimental`** | **P0 SubjectAnonymizer + stadiometer repeat QC + consent revocation/delete + dataset SHA-256; P1 18-landmark dual-annotator & 3rd-party arbitration + 6× loupe offline UI; P2 7-field per-landmark evidence contract + OI-04B fix; P3–P5 4-category references, Mode B calibration curve (`ECE 0.0268`) & Bootstrap CI, Mode C `mv08` 2-view epipolar blind-spot & dynamic pose 100% rejection; P6 Five-Domain AURC scientific evaluator; P7/P8 5-badge taxonomy, 1/10/100 batch (`441 img/s`), Apple Aurora White 10-page Desktop Lab UI, Colab T4 ORT CUDA EP `12.65×` & 75/75 tests** | **[PHASE05_FINAL_REPORT.md](PHASE05_FINAL_REPORT.md)** · **[Phase 05 PDF](reports/phase05_full_evaluation_report.pdf)** · **[Phase 05 Colab](notebooks/phase05/01_phase05_full_validation.ipynb)** · **[Offline Desktop Lab UI](docs/desktop_lab/heightvision_desktop_lab.html)** |
 
 ---
 
-## 3. 📊 Phase 04 Five-Domain Strictly Isolated Benchmarks (Tesla T4 + RTX 4060)
-
-> Strict invariant: **`cross_domain_combined_mae_cm = null`** — synthetic 3D and real-photograph errors are **never** averaged together. Every number is recomputed 1-to-1 from [`PHASE04_FINAL_RESULTS.json`](reports/phase04_cloud_run/PHASE04_FINAL_RESULTS.json) and raw CSVs.
-
-| Isolated Domain | Total | Measured / Rejected | MAE (cm) | RMSE (cm) | Median AE | P95 (cm) | Mean Bias | 95% Coverage | Status & Scientific Note |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **Domain 1: Synthetic 3D Pinhole (Overall)** | 23 | 17 / 6 | **2.218** | **3.073** | 1.770 | **5.350** | -2.146 | **94.1%** | `-12.4%` MAE vs Phase 03; coverage near 95% |
-| ├─ *Group A Complete Standing Well-Calibrated* | 7 | 6 / 1 | **2.003** | **2.294** | 1.620 | 3.805 | -2.003 | 83.3% | **Meets ≤3 / ≤5 cm synthetic target** |
-| └─ *Calibrated Good Subset* | 8 | 7 / 1 | **2.170** | **2.439** | 1.800 | 3.961 | -2.170 | 85.7% | **Meets ≤3 / ≤5 cm synthetic target** |
-| **Domain 2: Real-Photo Mode A (Calibrated)** | **0** | 0 / 0 | N/A | N/A | N/A | N/A | N/A | N/A | Pending consented capture / academic approval |
-| **Domain 3: Real-Photo Mode B (`UniqueData` Fusion)** | 21 | 19 / 2 | **10.695** | 12.449 | 8.480 | 22.663 | +8.656 | 73.7% | Zero target-domain fit (`LOW_CONFIDENCE`) |
-| └─ *5-Fold `person_id`-Isolated OOF Calibration* | 21 | 19 / 2 | **6.866** | **9.284** | 5.010 | 17.924 | **-0.012** | **94.7%** | Zero subject leakage (small-N exploratory) |
-| **Domain 4: Multi-View Mode C (10 BA Scenarios)** | 10 | 9 / 1 | **1.558** *(8 clean/drop: 0.279)* | 3.943 | — | 7.314 | — | 88.9% *(8 cases: 100%)* | **Unscaled SfM 100% rejected**; 2-cam epipolar motion edge case documented |
-| **Domain 5: Complex Pose & Occlusion Stress** | 6 | 1 / 5 | **0.920** | **0.920** | 0.920 | 0.920 | -0.920 | **100.0%** | **5/5 fatal cases (`t07` below-knee & `t17` step) rejected** |
-
-- **Rejection Safety Matrix (`n=23`)**: **100.0% Correct Rejection (`6/6`)**, **0.0% False Pass (`0/6`)**, **0.0% False Rejection on Valid Samples (`0/17`)**.
-- **Dual-GPU Zero-Leak Proof**: Local **Windows 11 + RTX 4060 8GB** (`2770 MB` 4-model stack × 3 cycles & `5212 MB` w/ RTMPose budget × 2 cycles) and **Colab Tesla T4 16GB** (`4352 MB` × 3 cycles) all verified **`0.0 MB` net VRAM drift**.
-
----
-
-## 4. 📑 Phase 04 Deliverables & Quick Start
-
-- **3-Page High-DPI Evaluation PDF**: [reports/phase04_full_evaluation_report.pdf](reports/phase04_full_evaluation_report.pdf)
-- **Full 13 Phase 04 Reports**: [Initial Audit](reports/phase04_initial_audit.md) · [Architecture](reports/phase04_architecture.md) · [Ground-Truth Protocol](reports/phase04_ground_truth_protocol.md) · [Mode A Dataset Audit](reports/phase04_real_mode_a_dataset_report.md) · [Annotation Tool](reports/phase04_annotation_tool_report.md) · [14-Scenario Head/Foot](reports/phase04_head_foot_localization_report.md) · [Mode A Error Prop](reports/phase04_mode_a_geometry_report.md) · [Mode B Generalization](reports/phase04_mode_b_generalization_report.md) · [Mode C Multi-View](reports/phase04_mode_c_multiview_report.md) · [Reliability & Zero-Leak](reports/phase04_reliability_report.md) · [5-Domain Comparison](reports/phase04_cross_domain_comparison.md) · [Open Issues](reports/phase04_open_issues.md)
-- **Raw Single-Source Evidence**: [PHASE04_FINAL_RESULTS.json](reports/phase04_cloud_run/PHASE04_FINAL_RESULTS.json) · [synthetic_3d.csv](reports/phase04_cloud_run/phase04_synthetic_3d_per_sample.csv) · [real_photo_mode_b.csv](reports/phase04_cloud_run/phase04_real_photo_mode_b_per_sample.csv) · [multiview_mode_c.csv](reports/phase04_cloud_run/phase04_multiview_mode_c_per_sample.csv) · [RTX 4060 Verify](reports/phase04_local_rtx4060_verify.json)
+## 4. 🚀 Quick Start
 
 ```bash
-# 1. Clone & run all 64 unit, geometry, annotation, multiview & reliability tests (~6s on any CPU)
+# 1. Clone & run all 75 unit, integration, schema & physical-consistency tests (~7s on any CPU)
 git clone https://github.com/NPLMSHJTR/HeightVision-AI.git
 cd HeightVision-AI
 pip install -r requirements.txt
 python -B -m pytest -v -p no:cacheprovider heightvision_core/tests/
 
-# 2. Export zero-dependency offline HTML5 manual annotation workbench
-python -c "from heightvision_core.annotation import build_standalone_html_annotator; build_standalone_html_annotator('annotator.html')"
+# 2. Open the zero-dependency offline Apple Aurora White 10-page Desktop Lab / 18-Landmark 6x-Loupe Annotator:
+#    docs/desktop_lab/heightvision_desktop_lab.html
+#    docs/desktop_lab/heightvision_annotator_v05.html
 
-# 3. Generate printable ArUco & checkerboard calibration targets
-python -c "from heightvision_core.dataset import GroundTruthCaptureKit; GroundTruthCaptureKit.generate_aruco_calibration_sheet('aruco_sheet.png'); GroundTruthCaptureKit.generate_checkerboard_pattern('checkerboard.png')"
+# 3. Run local NVIDIA GPU 1/10/100 batch, CPU/GPU parity & 5-cycle VRAM zero-leak verification
+python scripts/verify_phase05_local_rtx4060.py
 
-# 4. Run local NVIDIA CUDA simultaneous VRAM & zero-leak verification
-python scripts/verify_rtx4060_vram_and_leaks.py
+# 4. Regenerate five-domain isolated audit bundle, high-DPI PNG charts & 2-page PDF
+python scripts/generate_phase05_deliverables.py
 ```
 
-- **Windows Deployment & RTX Guide**: [docs/WINDOWS_DEPLOYMENT.md](docs/WINDOWS_DEPLOYMENT.md)
+- **Windows Deployment & RTX Tuning**: [docs/WINDOWS_DEPLOYMENT.md](docs/WINDOWS_DEPLOYMENT.md)
 - **macOS (Apple Silicon MPS / Intel) Guide**: [docs/MACOS_COMPATIBILITY.md](docs/MACOS_COMPATIBILITY.md)
-- **One-Click Google Colab Evaluation**: [`notebooks/phase04/01_phase04_full_evaluation.ipynb`](notebooks/phase04/01_phase04_full_evaluation.ipynb)
+- **Full Phase 05 Delivery Report**: [PHASE05_FINAL_REPORT.md](PHASE05_FINAL_REPORT.md)

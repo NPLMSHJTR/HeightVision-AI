@@ -1,0 +1,118 @@
+{
+  "phase": "phase_05",
+  "verified_environment": "Google Colab Pro (Tesla T4 16GB, Python 3)",
+  "branch_tested": "phase05-real-world-validation",
+  "commit_tested": "ba33ba5",
+  "pytorch": "2.14.1+cu130",
+  "cuda_available": true,
+  "gpu_name": "Tesla T4",
+  "onnxruntime_version": "1.32.0",
+  "onnxruntime_providers": [
+    "TensorrtExecutionProvider",
+    "CUDAExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "pytest": {
+    "exit_code": 0,
+    "passed": 75,
+    "elapsed_sec": 14.03,
+    "total_wall_sec": 17.91
+  },
+  "rtmpose_cuda_verification": {
+    "cuda_ep_available": true,
+    "output_shape": [1, 133, 2],
+    "cpu_mean_ms": 872.77,
+    "cuda_mean_ms": 69.0,
+    "speedup_x": 12.65
+  },
+  "five_domain_summary": {
+    "Domain_1_Synthetic_3D": {
+      "status": "EVALUATED",
+      "n": 23,
+      "meas": 17,
+      "rej": 6,
+      "mae_cm": 2.218,
+      "rmse_cm": 3.073,
+      "cov95": 0.9412,
+      "aurc_cm": 2.238
+    },
+    "Domain_2_Real_World_Mode_A": {
+      "status": "WAITING_FOR_REAL_DATA",
+      "n": 0,
+      "meas": 0,
+      "rej": 0,
+      "mae_cm": null,
+      "rmse_cm": null,
+      "cov95": null,
+      "aurc_cm": null
+    },
+    "Domain_3_Real_World_Mode_B": {
+      "status": "EVALUATED",
+      "n": 21,
+      "meas": 19,
+      "rej": 2,
+      "mae_cm": 6.866,
+      "rmse_cm": 9.284,
+      "cov95": 0.9474,
+      "aurc_cm": 7.419
+    },
+    "Domain_4_Multi_View_Mode_C": {
+      "status": "EVALUATED",
+      "n": 10,
+      "meas": 6,
+      "rej": 4,
+      "mae_cm": 0.092,
+      "rmse_cm": 0.148,
+      "cov95": 1.0,
+      "aurc_cm": 0.033
+    },
+    "Domain_5_Occlusion_and_Difficult_Poses": {
+      "status": "EVALUATED",
+      "n": 6,
+      "meas": 1,
+      "rej": 5,
+      "mae_cm": 0.92,
+      "rmse_cm": 0.92,
+      "cov95": 1.0,
+      "aurc_cm": 0.92
+    }
+  },
+  "t4_batch_benchmarks": {
+    "batch_1": {
+      "batch_size": 1,
+      "succeeded": 1,
+      "total_elapsed_ms": 4.85,
+      "mean_ms": 4.82,
+      "p50_ms": 4.82,
+      "p95_ms": 4.82,
+      "throughput_ips": 206.19,
+      "peak_vram_mb": 17.71
+    },
+    "batch_10": {
+      "batch_size": 10,
+      "succeeded": 10,
+      "total_elapsed_ms": 24.47,
+      "mean_ms": 2.43,
+      "p50_ms": 2.46,
+      "p95_ms": 2.53,
+      "throughput_ips": 408.66,
+      "peak_vram_mb": 21.45
+    },
+    "batch_100": {
+      "batch_size": 100,
+      "succeeded": 100,
+      "total_elapsed_ms": 235.69,
+      "mean_ms": 2.35,
+      "p50_ms": 2.25,
+      "p95_ms": 2.57,
+      "throughput_ips": 424.29,
+      "peak_vram_mb": 21.45
+    }
+  },
+  "t4_vram_zero_leak": {
+    "cycles": 5,
+    "simulated_models_mb": [350, 490, 480, 1066, 450, 2442],
+    "zero_leak_verified": true,
+    "net_vram_drift_mb": 0.0
+  }
+}

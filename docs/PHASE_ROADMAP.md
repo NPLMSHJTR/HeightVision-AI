@@ -1,4 +1,4 @@
-# HeightVision AI — 完整分阶段研发路线与演进档案（Phase 01 → Phase 04 → Phase 05）
+# HeightVision AI — 完整分阶段研发路线与演进档案（Phase 01 → Phase 05 → Phase 06）
 
 本文件以时间顺序完整记录 **HeightVision AI** 每一阶段的研发目标、核心架构变更、在真实测试中发现并修复的深层 Bug、实测数据对比以及对应的代码/报告/Notebook 入口，便于研究者和开发者快速追溯完整演进脉络。
 
@@ -15,7 +15,8 @@
 | **Phase 02.1** | `v0.2.1-experimental` | 29 passed | `3.33 / 4.20 cm` | `7.67 / 14.87 cm` | `t17` 漏检 (`+58.03 cm`) | `0` 例 (`2` 无标签排除) | 未激活 |
 | **Phase 02.2** | `v0.2.2-experimental` | 34 passed | `2.19 / 3.38 cm` | `4.84 / 6.53 cm` | `100%` (`t17` 拦截) | `21.64 cm` / `+21.45 cm` / `50.0%` | 独立实测 `127.42 ms` (`13.31×`) |
 | **Phase 03** | `v0.3.0-experimental` | 52 passed | `2.012 / 2.301 cm` | `2.531 / 3.523 cm` *(↓47.7%)* | `100.0%` (`5/5`, 误放行 `0%`) | `9.330 cm` / `+6.596 cm` / `95.0%` *(BodyM对齐 `9.699 cm`)* | 正式接入融合 `101.39 ms` (`0.0000 px`) |
-| **Phase 04** | **`v0.4.0-experimental`** | **64 passed** | **`2.003 / 2.294 cm`** | **`2.218 / 3.073 cm`** *(↓12.4%, 覆盖 `94.1%`)* | **`100.0%` (`6/6`, 含 `t07` 膝下遮挡)** | **`6.866 cm` (5折隔离校准, Bias `-0.01 cm`, 覆盖 `94.7%`)** / `10.695 cm` (零拟合) | 并发零泄漏实证 (`0.0 MB` 漂移) + Mode C BA 10 场景 |
+| **Phase 04** | `v0.4.0-experimental` | 64 passed | `2.003 / 2.294 cm` | `2.218 / 3.073 cm` *(↓12.4%, 覆盖 `94.1%`)* | `100.0%` (`6/6`, 含 `t07` 膝下遮挡) | `6.866 cm` (5折隔离校准, Bias `-0.01 cm`, 覆盖 `94.7%`) / `10.695 cm` (零拟合) | 并发零泄漏实证 (`0.0 MB` 漂移) + Mode C BA 10 场景 |
+| **Phase 05** | **`v0.5.0-experimental`** | **75 passed** | **`2.003 / 2.294 cm`** | **`2.218 / 3.073 cm`** *(AURC `2.238 cm`, CI `[1.36, 3.27]`)* | **`100.0%` (+Mode C 4/4 `mv08`/动态姿态全拦截)** | **`6.866 cm` (ECE `0.0268`, Bootstrap CI `[4.22, 10.02] cm`, 严标 `AI ESTIMATE`)** | **Colab T4 ORT `1.32.0` CUDA EP `69.0 ms` (`12.65×`) + RTX 4060 `441 img/s` & `0.0 MB` 零泄漏** |
 
 ---
 
@@ -116,7 +117,7 @@
 
 ---
 
-## Phase 04 — 真实摄影真值体系、场景自适应定位与测量可靠性攻坚（`v0.4.0-experimental`，当前版本）
+## Phase 04 — 真实摄影真值体系、场景自适应定位与测量可靠性攻坚（`v0.4.0-experimental`）
 
 - **核心交付与突破**：
   1. **真实摄影 Mode A 真值基础设施**：18 个数据集五类高度概念合规核查（明确 `n=0` 阻塞绝不造假），交付 18 字段 `data/ground_truth_schema.json`、`GroundTruthCaptureKit`（可打印 ArUco/棋盘格 + 现场采集质检 + 隐私本地守卫）与 30–50 人实拍采集协议；
@@ -129,9 +130,20 @@
 
 ---
 
-## Phase 05（规划中 — 实拍数据闭环与像素级 ≤10 px 攻关）
+## Phase 05 — 真实世界验证基础设施、18 点双人边界标注与精密校准（`v0.5.0-experimental`，当前版本）
 
-详见 [phase04_open_issues.md](../reports/phase04_open_issues.md)：
-1. **攻克 Domain 2 (`real_photo_mode_a n=0`)**：利用 `GroundTruthCaptureKit` 本地采集 30–50 人知情同意实拍棋盘格 + ArUco + 标尺标定集，并跟进 `RICH` / `EgoBody` / `Depth2Height` 学术门户审批；
-2. **攻克头顶/脚底 P95 ≤ 10 px**：安排双人基于 `HeightVisionAnnotationTool` 盲标 200+ 实拍图并微调发际线与足底外缘精修头；
-3. **鞋底外观纹理分类头 & 桌面端正式 UI 集成**：区分正面平底与厚底鞋，基于 `HeightVisionDesktopAPI` 构建本地离线桌面应用。
+- **核心交付与突破**：
+  1. **P0 真实人体 Ground Truth 采集与隐私生命周期**：`SubjectAnonymizer`（阻断姓名/手机号/邮箱/身份证/路径）、`PhysicalHeightSession`（身高尺校准与重复测量极差质控，严禁模型反填真值）、`verify_image_integrity`（图像完整性与重复 SHA-256）、知情同意撤回/一键删除与数据集防篡改 SHA-256 清单；Domain 2 实拍 Mode A 诚实保持 `n = 0 (WAITING_FOR_REAL_DATA)`；
+  2. **P1 18 点人体关键边界双人标注与仲裁体系**：显式分离真实解剖学头顶 vs 可见头发最高点、足跟/脚尖/鞋底边界/地面接触点 vs 脚踝，新增语义审计、Undo/Redo、防算法覆盖保护、双人有符号偏差与 P50/P90/P95、第三方独立仲裁与共识真值，交付 6× 高清放大镜离线标注台 [`heightvision_annotator_v05.html`](desktop_lab/heightvision_annotator_v05.html)；
+  3. **P2 HeadFoot 7 字段单点证据契约与 OI-04B 修复**：新增头部模糊/低分辨/侧倾、足底地面阴影检测与鞋底非解剖身高警示，修复普通运动鞋误判厚底鞋问题（`0.255 -> 0.295`）；
+  4. **P3–P5 Mode A/B/C 精度与安全升级**：4 类参照物分类 + 11 字段 Mode A 契约；Mode B 距离/焦距分解 + Split-Conformal 可靠性校准曲线（`ECE = 0.0268`）+ Bootstrap 95% CI；Mode C `mv08` 双目水平基线共极线盲区与跨视角动态姿态 100% 安全拒识（有效场景 MAE `0.092 cm`）；
+  5. **P6–P8 五域 AURC 评测、10 页面 Apple Aurora White 实验室 UI 与双端实测**：交付 `Phase05ScientificEvaluator`、5 级严格徽章与 1/10/100 批处理桌面 API、[`heightvision_desktop_lab.html`](desktop_lab/heightvision_desktop_lab.html)；本地 **RTX 4060 8GB**（Batch 100 `2.26 ms/img` / `441.4 img/s`，5 轮 `0.0 MB` 泄漏）与云端 **Colab Pro Tesla T4**（`ORT 1.32.0 CUDAExecutionProvider` 实证 RTMPose `69.0 ms` / `12.65×` 提速，5 轮 `0.0 MB` 泄漏，**75/75** 测试全绿）。
+  - **关键入口**：[PHASE05_FINAL_REPORT.md](../PHASE05_FINAL_REPORT.md) · [Phase 05 PDF](../reports/phase05_full_evaluation_report.pdf) · [Phase 05 Colab](../notebooks/phase05/01_phase05_full_validation.ipynb)
+
+---
+
+## Phase 06（规划中 — 实拍真值采集闭环与双人精标微调）
+
+1. **真实摄影 Mode A 现场采集（30–50 人采集目标）**：利用 P0 `GroundTruthCaptureKit` 完成知情同意实拍采集，**取得独立实测集后再确立合理真实摄影精度目标（绝不提前承诺 MAE ≤ 2 cm）**；
+2. **双人盲标真实边界集 & P95 ≤ 10 px 攻关**：基于 P1 18 点 6× 放大镜标注器与第三方仲裁产出 ≥200 张真实像素边界金标准并微调边界精修头；
+3. **硬件同步多摄 Mode C 实拍与桌面端安装包打包**。
