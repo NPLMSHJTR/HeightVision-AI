@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/NPLMSHJTR/HeightVision-AI/data/ground_truth_schema.json",
+  "title": "HeightVision AI Real-World Ground Truth Record Schema (Phase 04)",
+  "description": "Strict audit-grade schema for real-photograph human height measurement ground truth. Missing fields must be explicit null (never fabricated). Strictly separates physical stadiometer height from SMPL, 3D keypoint, pixel, and monocular-recovered heights.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sample_id",
+    "person_id",
+    "true_height_cm",
+    "height_measurement_protocol",
+    "height_truth_category",
+    "image_id",
+    "camera_id",
+    "camera_intrinsics",
+    "camera_extrinsics",
+    "reference_type",
+    "reference_dimensions",
+    "ground_plane_valid",
+    "image_resolution",
+    "capture_distance",
+    "pose_category",
+    "occlusion_category",
+    "footwear_category",
+    "annotation_status",
+    "consent_status"
+  ],
+  "properties": {
+    "sample_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique immutable sample identifier (e.g., hv_modea_0001)."
+    },
+    "person_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Anonymized subject identifier used for strict train/val/test zero-leakage partitioning."
+    },
+    "true_height_cm": {
+      "type": ["number", "null"],
+      "minimum": 40.0,
+      "maximum": 260.0,
+      "description": "Independently physically measured bare/standing stature in cm (null if unlabeled; NEVER photo-estimated)."
+    },
+    "shod_height_cm": {
+      "type": ["number", "null"],
+      "minimum": 40.0,
+      "maximum": 270.0,
+      "description": "Optional physically measured height wearing the photographed footwear."
+    },
+    "measured_sole_thickness_cm": {
+      "type": ["number", "null"],
+      "minimum": 0.0,
+      "maximum": 20.0
+    },
+    "height_measurement_protocol": {
+      "type": "string",
+      "enum": [
+        "stadiometer_barefoot_frankfurt_plane",
+        "wall_steel_tape_calibrated_double_read",
+        "clinical_anthropometer",
+        "3d_optical_body_scanner_verified",
+        "self_reported_unverified",
+        "unknown"
+      ]
+    },
+    "height_truth_category": {
+      "type": "string",
+      "enum": [
+        "physical_stadiometer_truth",
+        "smpl_model_inferred",
+        "multiview_3d_keypoint_height",
+        "image_pixel_height",
+        "camera_geometry_recovered"
+      ],
+      "description": "Mandatory separation of the 5 distinct height concepts. Only physical_stadiometer_truth qualifies as gold Mode A ground truth."
+    },
+    "image_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Anonymized image identifier (NEVER store local absolute filesystem paths or PII)."
+    },
+    "camera_id": {
+      "type": ["string", "null"],
+      "description": "Device/lens identifier (e.g., cam_iphone15_main_24mm_fixed)."
+    },
+    "camera_intrinsics": {
+      "type": ["object", "null"],
+      "description": "Calibrated pinhole + distortion parameters from checkerboard/ChArUco calibration.",
+      "properties": {
+        "fx": { "type": "number", "exclusiveMinimum": 0 },
+        "fy": { "type": "number", "exclusiveMinimum": 0 },
+        "cx": { "type": "number" },
+        "cy": { "type": "number" },
+        "dist_coeffs": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 4,
+          "maxItems": 14
+        },
+        "calibration_rms_px": { "type": ["number", "null"], "minimum": 0 },
+        "calibration_method": { "type": "string" },
+        "intrinsics_verified": { "type": "boolean" }
+      },
+      "required": ["fx", "fy", "cx", "cy", "intrinsics_verified"]
+    },
+    "camera_extrinsics": {
+      "type": ["object", "null"],
+      "description": "Measured camera pose relative to scene floor frame (meters / degrees).",
+      "properties": {
+        "camera_height_m": { "type": ["number", "null"], "minimum": 0.05, "maximum": 15.0 },
+        "pitch_deg": { "type": ["number", "null"], "minimum": -89.0, "maximum": 89.0 },
+        "roll_deg": { "type": ["number", "null"], "minimum": -89.0, "maximum": 89.0 },
+        "R": { "type": ["array", "null"] },
+        "t_m": { "type": ["array", "null"] },
+        "extrinsics_source": { "type": "string" }
+      }
+    },
+    "reference_type": {
+      "type": "string",
+      "enum": [
+        "aruco_marker",
+        "checkerboard",
+        "grounded_1m_ruler",
+        "doorframe",
+        "a4_paper",
+        "bank_card",
+        "custom_calibrated_object",
+        "calibrated_multiview_rig",
+        "none"
+      ]
+    },
+    "reference_dimensions": {
+      "type": ["object", "null"],
+      "properties": {
+        "width_cm": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "height_cm": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "is_grounded_on_floor": { "type": ["boolean", "null"] },
+        "bottom_elevation_cm": { "type": ["number", "null"], "minimum": 0 },
+        "plane_distance_diff_m": { "type": ["number", "null"] },
+        "measured_with_caliper": { "type": "boolean" }
+      }
+    },
+    "ground_plane_valid": {
+      "type": ["boolean", "null"],
+      "description": "True if subject and grounded reference stand on verified flat horizontal floor (<= 1 deg slope)."
+    },
+    "image_resolution": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 64 },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[width_px, height_px] of original uncropped photograph."
+    },
+    "capture_distance": {
+      "type": ["number", "null"],
+      "exclusiveMinimum": 0.2,
+      "maximum": 50.0,
+      "description": "Camera-to-subject horizontal distance in meters (null if not physically measured)."
+    },
+    "pose_category": {
+      "type": "string",
+      "enum": [
+        "upright_frontal",
+        "upright_side_profile",
+        "upright_oblique",
+        "mid_stride",
+        "single_foot_lifted",
+        "slouched_or_leaning",
+        "bowed_head",
+        "sitting_or_crouching",
+        "unknown"
+      ]
+    },
+    "occlusion_category": {
+      "type": "string",
+      "enum": [
+        "none",
+        "below_knee_partial",
+        "foot_occluded",
+        "head_occluded",
+        "trouser_covering_ankle",
+        "edge_cropped_top",
+        "edge_cropped_bottom",
+        "heavy_multi_part",
+        "unknown"
+      ]
+    },
+    "footwear_category": {
+      "type": "string",
+      "enum": [
+        "barefoot",
+        "socks_only",
+        "sneaker_flat",
+        "platform_thick_sole",
+        "high_heel",
+        "boot_or_covered",
+        "unknown"
+      ]
+    },
+    "annotation_status": {
+      "type": "string",
+      "enum": [
+        "unannotated",
+        "single_annotator_draft",
+        "dual_annotator_verified",
+        "adjudicated_gold"
+      ]
+    },
+    "consent_status": {
+      "type": "string",
+      "enum": [
+        "informed_written_consent",
+        "guardian_written_consent_minor",
+        "public_license_verified",
+        "pending_consent_do_not_use",
+        "withdrawn_delete_immediately"
+      ]
+    },
+    "split": {
+      "type": "string",
+      "enum": ["train", "val", "test", "unassigned"]
+    },
+    "domain": {
+      "type": "string",
+      "enum": [
+        "real_photo_mode_a",
+        "real_photo_mode_b",
+        "real_photo_mode_c",
+        "real_photo_occlusion",
+        "real_photo_unlabeled"
+      ]
+    },
+    "privacy_local_only": {
+      "type": "boolean",
+      "default": true
+    },
+    "notes": {
+      "type": ["string", "null"]
+    }
+  }
+}

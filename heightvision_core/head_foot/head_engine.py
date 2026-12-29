@@ -1,15 +1,14 @@
-"""Phase 03 Dedicated HeadTopLocalizationEngine (Crown vs Hair/Hat Separation).
+"""Phase 04 Scenario-Adaptive HeadTopLocalizationEngine (Crown vs Long/Puffy Hair, Hat, Pose & Occlusion).
 
-Implements Section 3.3 requirements:
+Implements Phase 03 Section 3.3 & Phase 04 Section 3.3 requirements:
 - Fuses RTMPose WholeBody head/face keypoints (eyes, ears, nose, chin, eyebrows),
   SAM2/YOLO head contour silhouette, and YOLO bounding box.
 - NEVER treats nose, eyes, forehead, or raw bbox top as the anatomical skull crown.
-- Explicitly classifies:
-  - head_pose_class: frontal | profile_side | pitch_down | pitch_up | oblique | unknown
-  - hair_category: short_hair | long_or_curly_hair | hat_or_headgear | unknown
-  - head_occluded: bool
-  - failure_reason: structured error string when crown cannot be reliably localized
-    (e.g., head_top_border_cropped, head_occluded_no_landmarks, missing_head_landmarks_and_mask).
+- Explicitly distinguishes:
+  - `head_pose_class`: frontal | profile_side | pitch_down | pitch_up | oblique | unknown
+  - `hair_category`: short_hair | long_hair | puffy_curly_hair | hat_or_headgear | unknown
+  - `head_occluded`: bool (ZERO-HALLUCINATION GUARD: never fabricates high confidence from fixed ratios!)
+  - `background_clutter_score`, `head_uncertainty_px`, `invisible_landmarks`, `scenario_tags`
 """
 
 from __future__ import annotations
@@ -18,6 +17,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+import cv2
 import numpy as np
 
 from heightvision_core.schemas import BBox, Keypoint2D, SegmentationResult
@@ -34,9 +34,14 @@ class HeadTopLocalizationResult:
     hat_confidence: float = 0.0
     cranial_scale_source: str = "unknown"
     head_pose_class: str = "unknown"
-    hair_category: str = "unknown"
+    hair_category: str = "unknown"  # short_hair | long_hair | puffy_curly_hair | hat_or_headgear | unknown
     head_occluded: bool = False
     failure_reason: Optional[str] = None
+    # Phase 04 scenario-adaptive diagnostics
+    background_clutter_score: float = 0.0
+    head_uncertainty_px: float = 4.0
+    invisible_landmarks: List[str] = field(default_factory=list)
+    scenario_tags: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -53,12 +58,16 @@ class HeadTopLocalizationResult:
             "hair_category": self.hair_category,
             "head_occluded": self.head_occluded,
             "failure_reason": self.failure_reason,
+            "background_clutter_score": round(float(self.background_clutter_score), 4),
+            "head_uncertainty_px": round(float(self.head_uncertainty_px), 2),
+            "invisible_landmarks": list(self.invisible_landmarks),
+            "scenario_tags": list(self.scenario_tags),
             "warnings": list(self.warnings),
         }
 
 
 class HeadTopLocalizationEngine:
-    """Anatomical skull-crown localizer separating hair, hats, head pose, and occlusion."""
+    """Phase 04 scenario-adaptive skull-crown localizer separating hair, hats, head pose, clutter & occlusion."""
 
     def __init__(self, kp_conf_thresh: float = 0.25) -> None:
         self.kp_conf_thresh = kp_conf_thresh
@@ -73,6 +82,8 @@ class HeadTopLocalizationEngine:
     ) -> HeadTopLocalizationResult:
         h_img, w_img = image_bgr.shape[:2]
         warnings: List[str] = []
+        scenario_tags: List[str] = []
+        invisible_landmarks: List[str] = []
         person_h = max(box.height, 40.0)
 
         eyes = [keypoints[n] for n in ("left_eye", "right_eye") if n in keypoints and keypoints[n].confidence >= self.kp_conf_thresh]
@@ -84,12 +95,16 @@ class HeadTopLocalizationEngine:
         hips = [
             keypoints[n] for n in ("left_hip", "right_hip") if n in keypoints and keypoints[n].confidence >= self.kp_conf_thresh
         ]
-        # Optional WholeBody 133 cranial anchors
         chin = keypoints.get("face_chin") if ("face_chin" in keypoints and keypoints["face_chin"].confidence >= 0.30) else None
         brows = [
             keypoints[n] for n in ("left_eyebrow_top", "right_eyebrow_top")
             if n in keypoints and keypoints[n].confidence >= 0.30
         ]
+
+        if not eyes:
+            invisible_landmarks.append("eyes")
+        if nose is None:
+            invisible_landmarks.append("nose")
 
         head_x_samples = [p.x for p in eyes + ears] + ([nose.x] if nose else [])
         head_cx = float(np.mean(head_x_samples)) if head_x_samples else box.center[0]
@@ -108,8 +123,6 @@ class HeadTopLocalizationEngine:
         if chin is not None and brows:
             brow_y = float(np.mean([b.y for b in brows]))
             if chin.y > brow_y + 4.0:
-                # Anthropometric proportion: glabella/eyebrow-to-menton(chin) = 2/3 of face (~0.075 * stature),
-                # while eye-to-skull-crown ~ 0.062 * stature -> 0.062 / 0.075 = 0.827 (NOT 0.705!).
                 vertical_scales.append(0.83 * (chin.y - brow_y))
         if shoulders and eye_y is not None:
             sh_y = float(np.mean([s.y for s in shoulders]))
@@ -133,10 +146,12 @@ class HeadTopLocalizationEngine:
                 head_pose_class = "frontal"
             elif yaw_offset > 0.38:
                 head_pose_class = "profile_side"
+                scenario_tags.append("head_profile_side")
             else:
                 head_pose_class = "oblique"
         elif len(eyes) == 1 or len(ears) == 1:
             head_pose_class = "profile_side"
+            scenario_tags.append("head_profile_side")
 
         if is_frontal_head:
             if len(ears) == 2:
@@ -172,18 +187,21 @@ class HeadTopLocalizationEngine:
             nose_drop = nose.y - eye_y
             if nose_drop > 0.52 * anatomical_eye_to_crown:
                 head_pose_class = "pitch_down"
+                scenario_tags.append("head_pitch_down")
                 warnings.append("检测到明显低头姿态，颅顶相对身高可能轻微偏移。")
             elif nose_drop < 0.04 * anatomical_eye_to_crown:
                 head_pose_class = "pitch_up"
+                scenario_tags.append("head_pitch_up")
                 warnings.append("检测到抬头/仰头姿态，面部相对颅顶垂直距离发生改变。")
 
-        # 3. Coronal dome apex extraction & hair/hat separation on SAM2/YOLO mask
-        strip_half_w = max(8.0, anatomical_eye_to_crown * 1.15)
+        # 3. Coronal dome apex extraction & hair (short / long / puffy_curly) vs hat separation
+        strip_half_w = max(8.0, anatomical_eye_to_crown * 1.25)
         mask_top_xy: Optional[Tuple[float, float]] = None
         hat_detected = False
         hat_conf = 0.0
         hair_offset_px = 0.0
         hair_category = "unknown"
+        head_unc_px = 3.5
 
         if mask is not None and mask.sum() > 20:
             x_lo = max(0, int(round(head_cx - strip_half_w)))
@@ -217,87 +235,121 @@ class HeadTopLocalizationEngine:
 
                     if eye_y is not None:
                         observed_eye_to_apex = max(0.0, eye_y - top_y)
-                        # Pitch adjustment: pitching down brings crown slightly higher relative to eye line
                         pitch_factor = 1.08 if head_pose_class == "pitch_down" else (0.92 if head_pose_class == "pitch_up" else 1.0)
                         adj_eye_to_crown = anatomical_eye_to_crown * pitch_factor
                         excess_px = observed_eye_to_apex - adj_eye_to_crown
 
                         boxy_top = (w_top15 > 0.78 * max(1.0, w_low75)) and (w_mid45 > 0.90 * max(1.0, w_low75))
                         brim_bulge = w_mid45 > 1.28 * max(1.0, w_low75)
+                        puffy_volume = (w_mid45 > 1.15 * max(1.0, w_low75)) and (excess_px > 0.22 * adj_eye_to_crown)
 
                         if observed_eye_to_apex > 1.42 * adj_eye_to_crown or (
                             observed_eye_to_apex > 1.26 * adj_eye_to_crown and (boxy_top or brim_bulge)
                         ):
                             hat_detected = True
                             hair_category = "hat_or_headgear"
+                            scenario_tags.append("hat_or_headgear")
                             hat_conf = float(np.clip(0.55 + 0.35 * (excess_px / max(1.0, adj_eye_to_crown)), 0.55, 0.92))
                             hair_offset_px = float(np.clip(excess_px * 0.80, 0.0, 0.50 * observed_eye_to_apex))
+                            head_unc_px = max(head_unc_px, 6.0 + 0.25 * hair_offset_px)
                             warnings.append(
-                                f"检测到疑似帽子/蓬松头饰，已区分外轮廓与真实颅顶（补偿约 {hair_offset_px:.1f}px）。"
+                                f"检测到疑似帽子/头饰，已区分外轮廓与真实颅顶（补偿约 {hair_offset_px:.1f}px）。"
                             )
+                        elif puffy_volume:
+                            hair_category = "puffy_curly_hair"
+                            scenario_tags.append("puffy_curly_hair")
+                            hair_offset_px = float(np.clip(excess_px * 0.58, 0.0, 0.24 * adj_eye_to_crown))
+                            head_unc_px = max(head_unc_px, 5.5 + 0.20 * hair_offset_px)
+                            warnings.append(f"检测到蓬松/卷发外轮廓，已保守补偿颅顶厚度（约 {hair_offset_px:.1f}px）。")
                         elif excess_px > 0.16 * adj_eye_to_crown:
-                            hair_category = "long_or_curly_hair"
-                            hair_offset_px = float(np.clip(excess_px * 0.45, 0.0, 0.18 * adj_eye_to_crown))
+                            hair_category = "long_hair"
+                            scenario_tags.append("long_hair")
+                            hair_offset_px = float(np.clip(excess_px * 0.42, 0.0, 0.16 * adj_eye_to_crown))
+                            head_unc_px = max(head_unc_px, 4.5 + 0.15 * hair_offset_px)
                         else:
                             hair_category = "short_hair"
+                            scenario_tags.append("short_hair")
                             hair_offset_px = float(np.clip(0.03 * observed_eye_to_apex, 0.0, 2.5))
 
-        # 4. Occlusion & top-border cropping audit
+        # 4. Occlusion & top-border cropping audit (ZERO-HALLUCINATION GUARD!)
         touches_top = bool(seg.touches_top_border) if seg else (box.y1 <= 3.0)
         head_occluded = False
         failure_reason: Optional[str] = None
 
         if touches_top:
             failure_reason = "head_top_border_cropped"
+            scenario_tags.append("head_top_border_cropped")
+            invisible_landmarks.append("head_top")
+            head_unc_px = max(head_unc_px, 35.0)
             warnings.append("人物头顶贴近或被画面上边缘裁切，无法准确定位头顶。")
 
-        # Detect head occlusion when facial keypoints exist but mask above eye_y is severely missing/truncated
         if eye_y is not None and mask_top_xy is not None and not touches_top:
             if (eye_y - mask_top_xy[1]) < 0.32 * anatomical_eye_to_crown:
                 head_occluded = True
                 failure_reason = "head_occluded_truncated_crown"
-                warnings.append("眼部上方头部掩码高度明显不足，疑似头顶被前方物体遮挡。")
+                scenario_tags.append("head_occluded")
+                invisible_landmarks.append("head_top")
+                head_unc_px = max(head_unc_px, 24.0)
+                warnings.append("眼部上方头部掩码高度明显不足，疑似头顶被前方物体遮挡，禁止高置信度伪造。")
 
         if mask_top_xy is not None and eye_y is not None:
             if head_occluded:
-                # Extrapolate anatomically upward instead of trusting occluded mask cut
                 crown_y = float(max(0.0, eye_y - anatomical_eye_to_crown))
                 head_top_xy = (mask_top_xy[0], crown_y)
-                method = "occluded_head_anatomical_extrapolation"
-                quality = 0.38
+                method = "occluded_head_low_conf_estimate"
+                # Hard cap <= 0.32: NEVER hallucinate high confidence when crown is occluded!
+                quality = 0.30
             else:
                 crown_y = min(eye_y - 0.55 * anatomical_eye_to_crown, mask_top_xy[1] + hair_offset_px)
                 crown_y = max(mask_top_xy[1], crown_y)
                 head_top_xy = (mask_top_xy[0], float(crown_y))
                 method = "mask_hat_compensated_crown" if hat_detected else "mask_crown_anatomical_fusion"
                 quality = 0.91 if not hat_detected else 0.72
-                if head_pose_class in ("pitch_down", "pitch_up"):
+                if hair_category == "puffy_curly_hair":
+                    quality -= 0.06
+                if head_pose_class in ("pitch_down", "pitch_up", "profile_side"):
                     quality -= 0.05
+                    head_unc_px += 2.0
             if touches_top:
-                quality *= 0.30
+                quality *= 0.25
         elif mask_top_xy is not None:
             head_top_xy = (mask_top_xy[0], float(mask_top_xy[1] + hair_offset_px))
-            method = "mask_apex_only"
+            method = "mask_apex_only_low_conf"
             head_occluded = True
             failure_reason = failure_reason or "head_occluded_no_landmarks"
-            quality = 0.58 * (0.30 if touches_top else 1.0)
-            warnings.append("面部关键点缺失，仅依靠分割轮廓顶点估计头顶，精度下降。")
+            scenario_tags.append("head_occluded")
+            invisible_landmarks.append("head_top")
+            # Hard cap <= 0.35 when facial landmarks are invisible!
+            quality = 0.34 * (0.30 if touches_top else 1.0)
+            head_unc_px = max(head_unc_px, 22.0)
+            warnings.append("面部关键点不可见，仅依靠分割轮廓顶点作低可信估计，禁止冒充高精度颅顶。")
         elif eye_y is not None:
             est_y = float(max(0.0, eye_y - anatomical_eye_to_crown))
             head_top_xy = (head_cx, est_y)
             mask_top_xy = head_top_xy
-            method = "anatomical_skull_extrapolation"
+            method = "anatomical_skull_extrapolation_low_conf"
             failure_reason = failure_reason or "head_mask_missing"
-            quality = 0.55 * (0.30 if touches_top else 1.0)
-            warnings.append("头部区域分割掩码缺失，使用眼-耳-肩解剖比例反推颅顶，存在不确定性。")
+            quality = 0.38 * (0.30 if touches_top else 1.0)
+            head_unc_px = max(head_unc_px, 18.0)
+            warnings.append("头部区域分割掩码缺失，仅依据眼-耳-肩比例做低可信反推。")
         else:
             head_top_xy = None
             mask_top_xy = None
             method = "failed"
             head_occluded = True
             failure_reason = failure_reason or "missing_head_landmarks_and_mask"
+            scenario_tags.append("head_occluded")
+            invisible_landmarks.append("head_top")
             quality = 0.0
+            head_unc_px = 45.0
             warnings.append("头顶定位失败：缺少头部关键点与分割掩码。")
+
+        # 5. Complex background clutter score around crown
+        bg_clutter = self._compute_crown_clutter(image_bgr, head_top_xy, int(max(10, anatomical_eye_to_crown * 0.9)))
+        if bg_clutter >= 0.55:
+            scenario_tags.append("complex_background_head")
+            head_unc_px += 3.5 * bg_clutter
+            quality = float(np.clip(quality - 0.05 * bg_clutter, 0.0, 1.0))
 
         return HeadTopLocalizationResult(
             head_top_xy=head_top_xy,
@@ -312,5 +364,30 @@ class HeadTopLocalizationEngine:
             hair_category=hair_category,
             head_occluded=head_occluded,
             failure_reason=failure_reason,
+            background_clutter_score=bg_clutter,
+            head_uncertainty_px=float(np.clip(head_unc_px, 2.0, 60.0)),
+            invisible_landmarks=list(dict.fromkeys(invisible_landmarks)),
+            scenario_tags=list(dict.fromkeys(scenario_tags)),
             warnings=warnings,
         )
+
+    @staticmethod
+    def _compute_crown_clutter(
+        image_bgr: np.ndarray,
+        crown_pt: Optional[Tuple[float, float]],
+        radius: int,
+    ) -> float:
+        if crown_pt is None:
+            return 0.0
+        h, w = image_bgr.shape[:2]
+        x1 = max(0, int(crown_pt[0]) - radius)
+        x2 = min(w, int(crown_pt[0]) + radius)
+        y1 = max(0, int(crown_pt[1]) - radius)
+        y2 = min(h, int(crown_pt[1]) + radius // 2)
+        if x2 <= x1 + 6 or y2 <= y1 + 6:
+            return 0.0
+        gray = cv2.cvtColor(image_bgr[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+        gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+        mag = np.hypot(gx, gy)
+        return float(np.clip((float(np.mean(mag > 45.0)) - 0.10) / 0.45, 0.0, 1.0))

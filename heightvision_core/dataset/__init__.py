@@ -10,6 +10,14 @@ from heightvision_core.dataset.manager import (
     HeightDatasetManager,
     HeightDatasetRecord,
 )
+from heightvision_core.dataset.ground_truth_capture import (
+    GOLD_HEIGHT_PROTOCOLS,
+    HEIGHT_TRUTH_CATEGORIES,
+    GroundTruthCaptureKit,
+    GroundTruthRecord,
+    validate_dataset_manifest,
+    validate_ground_truth_record,
+)
 from heightvision_core.dataset.real_photo_dataset import (
     BODYM_PUBLIC_TRAIN_URLS,
     PHASE03_REAL_DATASET_AUDIT,
@@ -38,4 +46,10 @@ __all__ = [
     "validate_real_photo_dataset_integrity",
     "get_phase03_dataset_audit_summary",
     "export_phase03_dataset_audit_json",
+    "HEIGHT_TRUTH_CATEGORIES",
+    "GOLD_HEIGHT_PROTOCOLS",
+    "GroundTruthRecord",
+    "GroundTruthCaptureKit",
+    "validate_ground_truth_record",
+    "validate_dataset_manifest",
 ]

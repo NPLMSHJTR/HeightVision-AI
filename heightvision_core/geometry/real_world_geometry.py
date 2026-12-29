@@ -38,13 +38,56 @@ from heightvision_core.reference.reference_detector import (
 from heightvision_core.schemas import (
     CameraGeometryResult,
     DepthAnalysisResult,
+    HeadFootLocalization,
+    PoseAnalysisResult,
     ReferenceObjectResult,
 )
 
 
+METHOD_PRECONDITIONS: Dict[str, Dict[str, Any]] = {
+    "aruco_calibration": {
+        "requires_known_size": True,
+        "requires_intrinsics": True,
+        "requires_grounded_for_cam_height": True,
+        "max_tilt_deg": 42.0,
+        "note": "ArUco gives 6-DoF camera-to-marker pose; NEVER implies floor height unless grounded or elevated offset measured.",
+    },
+    "checkerboard_calibration": {
+        "requires_known_size": True,
+        "requires_min_views": 10,
+        "max_rms_px": 0.8,
+        "note": "Recovers true pinhole intrinsics K and lens distortion coefficients D.",
+    },
+    "solvepnp_ippe": {
+        "requires_known_size": True,
+        "requires_intrinsics": True,
+        "max_reproj_px": 5.0,
+        "note": "Low reprojection error alone does NOT guarantee height accuracy without person-reference depth alignment.",
+    },
+    "criminisi_single_view": {
+        "requires_grounded_reference": True,
+        "requires_flat_ground_plane": True,
+        "max_floor_slope_deg": 2.5,
+        "note": "Handles different depths on a verified flat floor via vertical vanishing point & horizon cross-ratio.",
+    },
+    "planar_homography": {
+        "requires_strict_coplanarity": True,
+        "max_depth_discrepancy": 0.08,
+        "max_tilt_deg": 42.0,
+        "note": "STRICTLY prohibited across different depth planes.",
+    },
+    "multiview_triangulation": {
+        "requires_min_views": 2,
+        "requires_absolute_metric_scale": True,
+        "max_reproj_px": 6.0,
+        "note": "Requires verified physical scale; unscaled SfM is strictly rejected.",
+    },
+}
+
+
 @dataclass
 class RealWorldGeometryAudit:
-    """Section 5 required 8-part structured geometry provenance record."""
+    """Section 5/4 structured geometry provenance + Phase 04 error propagation record."""
     camera_intrinsics: Dict[str, Any] = field(default_factory=dict)
     camera_extrinsics: Dict[str, Any] = field(default_factory=dict)
     reference_object_pose: Dict[str, Any] = field(default_factory=dict)
@@ -53,6 +96,8 @@ class RealWorldGeometryAudit:
     calibration_residual: Dict[str, Any] = field(default_factory=dict)
     geometric_uncertainty: Dict[str, Any] = field(default_factory=dict)
     measurement_validity: Dict[str, Any] = field(default_factory=dict)
+    error_propagation: Dict[str, Any] = field(default_factory=dict)
+    applicable_methods: Dict[str, bool] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -100,6 +145,60 @@ class RealWorldGeometryEngine:
         undist = cv2.undistort(image_bgr, K, dist, None, new_K)
         return undist, new_K
 
+    @staticmethod
+    def propagate_measurement_error(
+        estimated_height_cm: float,
+        person_height_px: float,
+        head_uncertainty_px: float = 4.0,
+        foot_uncertainty_px: float = 4.0,
+        ref_height_px: Optional[float] = None,
+        ref_known_height_cm: Optional[float] = None,
+        ref_size_sigma_cm: float = 0.25,
+        ref_pixel_sigma_px: float = 2.0,
+        depth_ratio: float = 1.0,
+        depth_ratio_sigma: float = 0.0,
+        pitch_deg: float = 0.0,
+        pitch_sigma_deg: float = 1.5,
+        has_real_intrinsics: bool = False,
+        pnp_reproj_px: Optional[float] = None,
+        floor_slope_deg: float = 0.0,
+        non_upright_penalty_cm: float = 0.0,
+    ) -> Dict[str, Any]:
+        """First-order analytical error propagation decomposing Mode A metric uncertainty (cm)."""
+        H = max(float(estimated_height_cm), 40.0)
+        h_px = max(float(person_height_px), 30.0)
+
+        sigma_head_foot_cm = H * (math.hypot(head_uncertainty_px, foot_uncertainty_px) / h_px)
+        sigma_ref_px_cm = H * (ref_pixel_sigma_px / max(float(ref_height_px), 16.0)) if ref_height_px else 0.0
+        sigma_ref_size_cm = H * (ref_size_sigma_cm / max(float(ref_known_height_cm), 5.0)) if ref_known_height_cm else 0.0
+        sigma_depth_cm = H * (abs(depth_ratio_sigma) / max(abs(depth_ratio), 0.2))
+        sigma_tilt_cm = H * abs(math.tan(math.radians(min(abs(pitch_deg), 45.0)))) * math.radians(max(pitch_sigma_deg, 0.2))
+        sigma_intrinsics_cm = 0.35 if has_real_intrinsics else 1.45
+        sigma_pnp_cm = 0.25 * float(pnp_reproj_px) if pnp_reproj_px is not None else 0.0
+        sigma_floor_cm = H * math.sin(math.radians(min(abs(floor_slope_deg), 30.0))) * 0.35 if abs(floor_slope_deg) > 0.5 else 0.0
+        sigma_posture_cm = abs(float(non_upright_penalty_cm)) * 0.65
+
+        components = {
+            "head_foot_localization_cm": round(sigma_head_foot_cm, 3),
+            "reference_pixel_detection_cm": round(sigma_ref_px_cm, 3),
+            "reference_physical_size_cm": round(sigma_ref_size_cm, 3),
+            "depth_alignment_cm": round(sigma_depth_cm, 3),
+            "camera_tilt_perspective_cm": round(sigma_tilt_cm, 3),
+            "camera_intrinsics_cm": round(sigma_intrinsics_cm, 3),
+            "pnp_residual_cm": round(sigma_pnp_cm, 3),
+            "floor_unevenness_cm": round(sigma_floor_cm, 3),
+            "posture_non_upright_cm": round(sigma_posture_cm, 3),
+        }
+        total_var = sum(v * v for v in components.values())
+        total_sigma = math.sqrt(total_var)
+        dominant = max(components.items(), key=lambda kv: kv[1])[0]
+        return {
+            "total_sigma_cm": round(total_sigma, 3),
+            "interval_95_half_width_cm": round(1.96 * total_sigma, 3),
+            "dominant_error_source": dominant,
+            "components_sigma_cm": components,
+        }
+
     def evaluate_geometry_audit(
         self,
         geometry: CameraGeometryResult,
@@ -107,6 +206,11 @@ class RealWorldGeometryEngine:
         depth: Optional[DepthAnalysisResult] = None,
         multiview_reproj_px: Optional[float] = None,
         num_views: int = 1,
+        head_foot: Optional[HeadFootLocalization] = None,
+        pose: Optional[PoseAnalysisResult] = None,
+        floor_slope_deg: float = 0.0,
+        estimated_height_cm: float = 170.0,
+        person_height_px: float = 500.0,
     ) -> RealWorldGeometryAudit:
         """Build complete 8-section geometry audit and verify whether Mode A constraints hold."""
         degradation_reasons: List[str] = []
@@ -275,6 +379,84 @@ class RealWorldGeometryEngine:
             if reference.size_reliability < 0.85:
                 unc_cm += 2.0
 
+        # Phase 04 explicit checks for uneven floor, non-upright posture & head/foot occlusion
+        if abs(floor_slope_deg) > 2.5:
+            constraints_checked["flat_ground_plane"] = False
+            valid_for_mode_a = False
+            degradation_reasons.append(f"地面存在明显坡度或不平整 ({abs(floor_slope_deg):.1f}° > 2.5°)，破坏地平面几何前提")
+            unc_cm += 5.0
+        else:
+            constraints_checked["flat_ground_plane"] = not bool(geometry.ground_plane_uncertain)
+
+        if pose is not None and not pose.is_suitable_for_standing_height:
+            constraints_checked["upright_standing_posture"] = False
+            valid_for_mode_a = False
+            degradation_reasons.append(f"人物非自然直立姿态 ({pose.posture})，不适合 Mode A 站立身高标定")
+            unc_cm += 4.0
+        elif pose is not None:
+            constraints_checked["upright_standing_posture"] = True
+
+        if head_foot is not None:
+            hf_ok = bool(
+                head_foot.head_top_xy is not None
+                and head_foot.foot_bottom_xy is not None
+                and not head_foot.head_occluded
+                and head_foot.ground_contact_verifiable
+                and not getattr(head_foot, "below_knee_occluded", False)
+            )
+            constraints_checked["head_foot_unoccluded_verifiable"] = hf_ok
+            if not hf_ok:
+                valid_for_mode_a = False
+                degradation_reasons.append("头顶或脚底存在遮挡/不可验证接地状态，拒绝 Mode A 伪精确输出")
+                unc_cm += 5.5
+
+        # Analytical error propagation (Section 4 mandatory provenance)
+        depth_ratio = float(depth.depth_ratio_person_to_ref) if (depth and depth.depth_ratio_person_to_ref) else 1.0
+        depth_sigma = (
+            float(depth.depth_discrepancy_ratio * 0.25)
+            if (depth and depth.same_depth_plane is False)
+            else (0.015 if (depth and depth.same_depth_plane is True) else 0.04)
+        )
+        ref_size_sig = (
+            0.25 if (reference and reference.size_reliability >= 0.90)
+            else (1.2 if reference else 0.0)
+        )
+        err_prop = self.propagate_measurement_error(
+            estimated_height_cm=estimated_height_cm,
+            person_height_px=head_foot.pixel_height_crown_to_sole if (head_foot and head_foot.pixel_height_crown_to_sole > 30) else person_height_px,
+            head_uncertainty_px=getattr(head_foot, "head_uncertainty_px", 4.5) if head_foot else 4.5,
+            foot_uncertainty_px=getattr(head_foot, "foot_uncertainty_px", 4.5) if head_foot else 4.5,
+            ref_height_px=reference.pixel_height if reference else None,
+            ref_known_height_cm=reference.known_height_cm if reference else None,
+            ref_size_sigma_cm=ref_size_sig,
+            depth_ratio=depth_ratio,
+            depth_ratio_sigma=depth_sigma,
+            pitch_deg=float(geometry.estimated_pitch_deg or 0.0),
+            has_real_intrinsics=bool(geometry.has_real_intrinsics),
+            pnp_reproj_px=reference.pnp_reprojection_error_px if reference else None,
+            floor_slope_deg=floor_slope_deg,
+            non_upright_penalty_cm=float(pose.posture_penalty_cm) if pose else 0.0,
+        )
+
+        # Per-method applicability boolean map
+        coplanar_ok, _ = self.verify_coplanar_homography_allowed(reference, depth)
+        applicable_methods = {
+            "aruco_calibration": bool(reference and reference.object_type == "aruco" and reference.reference_pose_valid),
+            "checkerboard_calibration": bool(geometry.has_real_intrinsics),
+            "solvepnp_ippe": bool(reference and reference.reference_pose_valid and (reference.pnp_reprojection_error_px or 99.0) <= self.max_pnp_reproj_px),
+            "criminisi_single_view": bool(
+                reference
+                and reference.is_grounded_on_floor is True
+                and reference.ground_contact_confidence >= 0.60
+                and geometry.horizon_line_y is not None
+                and not geometry.ground_plane_uncertain
+                and abs(floor_slope_deg) <= 2.5
+            ),
+            "planar_homography": bool(coplanar_ok),
+            "metric_depth_ratio": bool(depth and depth.is_metric_depth and depth.depth_ratio_person_to_ref is not None),
+            "multiview_triangulation": bool(num_views >= 2 and multiview_reproj_px is not None and multiview_reproj_px <= 6.0),
+        }
+
         # 6. Residual & uncertainty summary
         cal_residual = {
             "pnp_reprojection_error_px": reference.pnp_reprojection_error_px if reference else None,
@@ -309,6 +491,8 @@ class RealWorldGeometryEngine:
             calibration_residual=cal_residual,
             geometric_uncertainty=geom_uncertainty,
             measurement_validity=validity,
+            error_propagation=err_prop,
+            applicable_methods=applicable_methods,
         )
 
     def verify_coplanar_homography_allowed(

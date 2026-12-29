@@ -1,10 +1,11 @@
 """Independent Head-Top (Skull Crown) and Foot-Bottom (Ground Contact) Localization Module.
 
-Phase 03 Modular Refactor:
-- Delegates skull-crown localization to dedicated `HeadTopLocalizationEngine` (`head_engine.py`).
-- Delegates ground-contact sole localization to dedicated `FootLocalizationEngine` (`foot_engine.py`).
-- Preserves 100% backward compatibility with Phase 01 / 02 / 02.1 / 02.2 `HeadFootLocalizer` and
-  `HeadFootLocalizationEngine` interfaces, manual override audits, and all diagnostic fields.
+Phase 04 Scenario-Adaptive Refactor:
+- Delegates skull-crown localization to `HeadTopLocalizationEngine` (`head_engine.py`).
+- Delegates ground-contact sole localization to `FootLocalizationEngine` (`foot_engine.py`).
+- Propagates all Phase 04 diagnostics (`below_knee_occluded`, `dual_foot_depth_mismatch`,
+  `background_clutter_score`, `head_uncertainty_px`, `foot_uncertainty_px`, `invisible_landmarks`,
+  `scenario_tags`) while preserving 100% backward compatibility with Phase 01–03 callers.
 """
 
 from __future__ import annotations
@@ -41,15 +42,18 @@ class HeadFootLocalizer:
         foot_floor_depth_jump: Optional[float] = None,
         surface_slope_deg: Optional[float] = None,
         landmark_fusion_trace: Optional[Dict[str, Any]] = None,
+        left_foot_depth: Optional[float] = None,
+        right_foot_depth: Optional[float] = None,
+        torso_depth: Optional[float] = None,
     ) -> HeadFootLocalization:
         kps = pose.keypoints
         warnings: List[str] = []
 
-        # 1. Head Top (Crown vs Hair/Hat/Pose/Occlusion) Localization
+        # 1. Head Top (Crown vs Hair/Hat/Pose/Clutter/Occlusion) Localization
         head_res = self.head_engine.localize(image_bgr, box, kps, seg=seg, mask=mask)
         warnings.extend(head_res.warnings)
 
-        # 2. Left/Right Foot Ground Contact, Footwear & Weight-Bearing Analysis
+        # 2. Left/Right Foot Ground Contact, Below-Knee Occlusion, Footwear & Depth-Aware Analysis
         foot_res = self.foot_engine.localize(
             image_bgr,
             box,
@@ -59,6 +63,9 @@ class HeadFootLocalizer:
             pose=pose,
             foot_floor_depth_jump=foot_floor_depth_jump,
             surface_slope_deg=surface_slope_deg,
+            left_foot_depth=left_foot_depth,
+            right_foot_depth=right_foot_depth,
+            torso_depth=torso_depth,
         )
         warnings.extend(foot_res.warnings)
 
@@ -112,6 +119,13 @@ class HeadFootLocalizer:
             head_failure_reason=head_res.failure_reason,
             foot_failure_reason=foot_res.failure_reason,
             landmark_fusion_trace=landmark_fusion_trace,
+            below_knee_occluded=bool(foot_res.below_knee_occluded),
+            dual_foot_depth_mismatch=bool(foot_res.dual_foot_depth_mismatch),
+            background_clutter_score=float(max(head_res.background_clutter_score, foot_res.background_clutter_score)),
+            head_uncertainty_px=float(head_res.head_uncertainty_px),
+            foot_uncertainty_px=float(foot_res.foot_uncertainty_px),
+            invisible_landmarks=list(dict.fromkeys(head_res.invisible_landmarks + foot_res.invisible_landmarks)),
+            scenario_tags=list(dict.fromkeys(head_res.scenario_tags + foot_res.scenario_tags)),
             pixel_height_raw=px_raw,
             pixel_height_crown_to_sole=px_crown_sole,
             manually_adjusted=False,
@@ -138,6 +152,8 @@ class HeadFootLocalizer:
             loc.head_localization_method = "manual_user_corrected"
             loc.head_quality_score = max(loc.head_quality_score, 0.96)
             loc.head_failure_reason = None
+            loc.head_occluded = False
+            loc.head_uncertainty_px = 2.0
             loc.manually_adjusted = True
 
         if left_foot_xy is not None:
@@ -156,12 +172,14 @@ class HeadFootLocalizer:
             loc.foot_localization_method = "manual_user_corrected"
             loc.foot_quality_score = max(loc.foot_quality_score, 0.96)
             loc.ground_contact_verifiable = True
+            loc.below_knee_occluded = False
             loc.foot_failure_reason = None
+            loc.foot_uncertainty_px = 2.0
 
         if loc.head_top_xy is not None and loc.foot_bottom_xy is not None:
             loc.pixel_height_crown_to_sole = float(max(0.0, loc.foot_bottom_xy[1] - loc.head_top_xy[1]))
         return loc
 
 
-# Phase 02 / 03 canonical engine alias
+# Phase 02 / 03 / 04 canonical engine alias
 HeadFootLocalizationEngine = HeadFootLocalizer

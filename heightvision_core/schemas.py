@@ -192,6 +192,14 @@ class HeadFootLocalization:
     head_failure_reason: Optional[str] = None
     foot_failure_reason: Optional[str] = None
     landmark_fusion_trace: Optional[Dict[str, Any]] = None
+    # Phase 04 scenario-adaptive occlusion, depth & clutter diagnostics
+    below_knee_occluded: bool = False
+    dual_foot_depth_mismatch: bool = False
+    background_clutter_score: float = 0.0
+    head_uncertainty_px: float = 4.0
+    foot_uncertainty_px: float = 4.0
+    invisible_landmarks: List[str] = field(default_factory=list)
+    scenario_tags: List[str] = field(default_factory=list)
 
     pixel_height_raw: float = 0.0
     pixel_height_crown_to_sole: float = 0.0
@@ -237,6 +245,13 @@ class HeadFootLocalization:
             "head_failure_reason": self.head_failure_reason,
             "foot_failure_reason": self.foot_failure_reason,
             "landmark_fusion_trace": self.landmark_fusion_trace,
+            "below_knee_occluded": bool(self.below_knee_occluded),
+            "dual_foot_depth_mismatch": bool(self.dual_foot_depth_mismatch),
+            "background_clutter_score": round(float(self.background_clutter_score), 4),
+            "head_uncertainty_px": round(float(self.head_uncertainty_px), 2),
+            "foot_uncertainty_px": round(float(self.foot_uncertainty_px), 2),
+            "invisible_landmarks": list(self.invisible_landmarks),
+            "scenario_tags": list(self.scenario_tags),
             "pixel_height_raw": round(float(self.pixel_height_raw), 2),
             "pixel_height_crown_to_sole": round(float(self.pixel_height_crown_to_sole), 2),
             "manually_adjusted": bool(self.manually_adjusted),

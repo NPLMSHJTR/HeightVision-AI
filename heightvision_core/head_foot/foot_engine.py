@@ -1,24 +1,26 @@
-"""Phase 03 Dedicated FootLocalizationEngine (WholeBody Heel/Toe + SAM2 Mask Ground Contact).
+"""Phase 04 Scenario-Adaptive FootLocalizationEngine (WholeBody Heel/Toe + SAM2 Mask + 14-Scenario Guard).
 
-Implements Section 3.2 requirements:
+Implements Phase 03 Section 3.2 & Phase 04 Section 3.3 requirements:
 - Fuses RTMPose WholeBody foot keypoints (left/right heel, big_toe, small_toe),
-  COCO ankles, YOLO person bbox, and SAM2/YOLO instance mask contours.
-- Explicitly classifies 9 foot states:
-  1. together_standing
-  2. apart_standing
-  3. mid_stride
-  4. single_foot_lifted
-  5. foot_occluded
-  6. trouser_covering_ankle
-  7. bottom_border_cropped
-  8. elevated_step_or_slope
-  9. unknown
-- Distinguishes footwear categories: barefoot, sneaker_flat, high_heel, unknown.
-- Computes foot orientation (heel -> big_toe vector) when WholeBody landmarks exist.
-- STRICT PHYSICAL RULE: Never naively average left/right toes or ankles when one foot
-  is lifted, striding, or occluded. Select the verified weight-bearing grounded foot;
-  if ground contact cannot be verified, set ground_contact_verifiable=False and
-  emit an explicit foot_failure_reason so Mode A downgrades or rejects safely.
+  COCO ankles, YOLO person bbox, SAM2/YOLO instance mask contours, and optional per-foot depth.
+- Explicitly handles all lower-body difficult scenarios:
+  1. together_standing / apart_standing
+  2. mid_stride (single-foot stride, planted weight-bearing lock)
+  3. single_foot_lifted (strictly locks to planted foot, never averages)
+  4. below_knee_occluded (NEW Phase 04 OI-06 fix: femur-vs-shin biomechanical truncation check &
+     wide flat mask cutoff -> marks ground_contact_verifiable=False, NEVER hallucinates high confidence!)
+  5. foot_occluded (missing landmarks -> explicit invisible_landmarks, low confidence)
+  6. trouser_covering_ankle (single-leg flare compensation without cross-leg merge)
+  7. bottom_border_cropped / side_border_cropped (4-edge crop guard)
+  8. elevated_step_or_slope (explicit scenario_tags `on_elevated_step` vs `on_slope`)
+  9. dual_foot_depth_mismatch (NEW Phase 04: compares left vs right foot depth; never averages
+     feet at different depths!)
+  10. footwear categories: barefoot | sneaker_flat | platform_thick_sole | high_heel | unknown
+      (NEW Phase 04 OI-04 fix: adds under-arch hollow gap check + stricter profile arch slope so
+      frontal-oblique flat shoes are not misclassified as high heels, while thick platform soles
+      are explicitly separated!)
+  11. complex_background_foot (NEW Phase 04: local gradient clutter around sole boundary inflates
+      foot_uncertainty_px honestly).
 """
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ VALID_FOOT_STATES = {
     "mid_stride",
     "single_foot_lifted",
     "foot_occluded",
+    "below_knee_occluded",
     "trouser_covering_ankle",
     "bottom_border_cropped",
     "elevated_step_or_slope",
@@ -58,7 +61,7 @@ class FootLocalizationResult:
     method: str = "unknown"
     quality: float = 0.0
     foot_state: str = "unknown"
-    shoe_type: str = "unknown"
+    shoe_type: str = "unknown"  # barefoot | sneaker_flat | platform_thick_sole | high_heel | unknown
     shoes_detected: Optional[bool] = None
     sole_thickness_cm: float = 0.0
     foot_orientation_deg: Optional[float] = None
@@ -67,6 +70,13 @@ class FootLocalizationResult:
     foot_vertical_asymmetry_px: float = 0.0
     ground_contact_verifiable: bool = True
     failure_reason: Optional[str] = None
+    # Phase 04 scenario-adaptive diagnostics
+    below_knee_occluded: bool = False
+    dual_foot_depth_mismatch: bool = False
+    background_clutter_score: float = 0.0
+    foot_uncertainty_px: float = 4.0
+    invisible_landmarks: List[str] = field(default_factory=list)
+    scenario_tags: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -90,12 +100,18 @@ class FootLocalizationResult:
             "foot_vertical_asymmetry_px": self.foot_vertical_asymmetry_px,
             "ground_contact_verifiable": self.ground_contact_verifiable,
             "failure_reason": self.failure_reason,
+            "below_knee_occluded": bool(self.below_knee_occluded),
+            "dual_foot_depth_mismatch": bool(self.dual_foot_depth_mismatch),
+            "background_clutter_score": round(float(self.background_clutter_score), 4),
+            "foot_uncertainty_px": round(float(self.foot_uncertainty_px), 2),
+            "invisible_landmarks": list(self.invisible_landmarks),
+            "scenario_tags": list(self.scenario_tags),
             "warnings": list(self.warnings),
         }
 
 
 class FootLocalizationEngine:
-    """Biomechanical & WholeBody-aware foot ground-contact localization engine."""
+    """Phase 04 scenario-adaptive biomechanical & WholeBody foot ground-contact localization engine."""
 
     def __init__(self, kp_conf_thresh: float = 0.25) -> None:
         self.kp_conf_thresh = kp_conf_thresh
@@ -110,22 +126,39 @@ class FootLocalizationEngine:
         pose: Optional[PoseAnalysisResult] = None,
         foot_floor_depth_jump: Optional[float] = None,
         surface_slope_deg: Optional[float] = None,
+        left_foot_depth: Optional[float] = None,
+        right_foot_depth: Optional[float] = None,
+        torso_depth: Optional[float] = None,
     ) -> FootLocalizationResult:
         h_img, w_img = image_bgr.shape[:2]
         warnings: List[str] = []
+        scenario_tags: List[str] = []
+        invisible_landmarks: List[str] = []
         person_h = max(box.height, 40.0)
 
         touches_bottom = bool(seg.touches_bottom_border) if seg else (box.y2 >= h_img - 4.0)
+        touches_side = bool(seg.touches_side_border) if seg else (box.x1 <= 3.0 or box.x2 >= w_img - 4.0)
         if touches_bottom:
+            scenario_tags.append("bottom_border_cropped")
             warnings.append("人物脚部贴近或被画面下边缘裁切，无法准确定位地面接触点。")
+        if touches_side:
+            scenario_tags.append("side_border_cropped")
 
-        # Per-side tibia lengths and knee flexion angles
+        # Per-side thigh lengths (hip -> knee), tibia lengths (knee -> ankle), and knee flexion angles
+        side_thighs: Dict[str, float] = {}
         side_tibias: Dict[str, float] = {}
         side_knee_angles: Dict[str, float] = {}
+        visible_knee_ys: List[float] = []
         for side in ("left", "right"):
             hp = keypoints.get(f"{side}_hip")
             kn = keypoints.get(f"{side}_knee")
             an = keypoints.get(f"{side}_ankle")
+            if kn and kn.confidence >= self.kp_conf_thresh:
+                visible_knee_ys.append(float(kn.y))
+            if hp and kn and min(hp.confidence, kn.confidence) >= self.kp_conf_thresh:
+                th = float(kn.y - hp.y)
+                if th > 10.0:
+                    side_thighs[side] = th
             if kn and an and min(kn.confidence, an.confidence) >= self.kp_conf_thresh:
                 tl = float(math.hypot(an.x - kn.x, an.y - kn.y))
                 if tl > 8.0:
@@ -150,6 +183,7 @@ class FootLocalizationEngine:
         methods_used: List[str] = []
         trouser_cuff_flags: List[bool] = []
         any_ankle_visible = False
+        any_wb_foot_visible = False
 
         for side in ("left", "right"):
             ankle = keypoints.get(f"{side}_ankle")
@@ -160,44 +194,49 @@ class FootLocalizationEngine:
 
             if ankle is not None and ankle.confidence >= self.kp_conf_thresh:
                 any_ankle_visible = True
+            else:
+                invisible_landmarks.append(f"{side}_ankle")
 
             local_tibia = side_tibias.get(side, tibia_px)
             local_expected_drop = float(np.clip(0.185 * local_tibia, 4.0, 0.085 * person_h))
 
             if heel is not None and heel.confidence >= 0.30:
                 heel_pts[side] = (float(heel.x), float(heel.y))
+                any_wb_foot_visible = True
+            else:
+                invisible_landmarks.append(f"{side}_heel")
+
             if big_toe is not None and big_toe.confidence >= 0.30:
                 toe_pts[side] = (float(big_toe.x), float(big_toe.y))
+                any_wb_foot_visible = True
             elif small_toe is not None and small_toe.confidence >= 0.30:
                 toe_pts[side] = (float(small_toe.x), float(small_toe.y))
+                any_wb_foot_visible = True
+            else:
+                invisible_landmarks.append(f"{side}_toe")
 
             if heel_pts[side] is not None and toe_pts[side] is not None:
                 dx_ft = toe_pts[side][0] - heel_pts[side][0]
                 dy_ft = toe_pts[side][1] - heel_pts[side][1]
                 if math.hypot(dx_ft, dy_ft) > 2.0:
                     side_orientations[side] = float(math.degrees(math.atan2(dy_ft, dx_ft)))
-                    # Positive means toe is lower in image (heel raised above toe -> tiptoe / high heel)
                     side_heel_raise_px[side] = float(dy_ft)
 
-            # Priority 1: WholeBody heel + toe landmarks (NEVER naively average ankle with toe)
+            # Priority 1: WholeBody heel + toe landmarks
             wb_pts = [p for p in (heel, big_toe, small_toe) if p is not None and p.confidence >= 0.30]
             wb_contact: Optional[Tuple[float, float]] = None
             if wb_pts:
-                # Ground contact is the lowest ground-bearing foot landmark (max y),
-                # with x stabilized between heel and toe when both are grounded within 6 px.
                 y_lowest = max(p.y for p in wb_pts)
                 grounded_wb = [p for p in wb_pts if (y_lowest - p.y) <= max(4.0, 0.025 * local_tibia)]
                 fx_wb = float(np.mean([p.x for p in grounded_wb]))
                 fy_wb = float(max(p.y for p in grounded_wb))
                 wb_contact = (fx_wb, fy_wb)
 
-            # Determine search anchor for connected sole contour (ankle, or projected from knee if trouser hides ankle)
+            # Search anchor for connected sole contour (single-leg trouser cuff check)
             anchor_xy: Optional[Tuple[float, float]] = None
             ankle_occluded_by_trouser = False
             if ankle is not None and ankle.confidence >= self.kp_conf_thresh:
                 anchor_xy = (float(ankle.x), float(ankle.y))
-                # Check if wide trouser cuff flares around THIS leg only (contiguous pixel run containing ankle.x)
-                # NEVER span across both legs!
                 if mask is not None and mask.sum() > 20 and ankle.confidence < 0.78:
                     ay_i = int(np.clip(round(ankle.y), 0, h_img - 1))
                     ax_i = int(np.clip(round(ankle.x), 0, w_img - 1))
@@ -209,11 +248,9 @@ class FootLocalizationEngine:
                         rx = ax_i
                         while rx < w_img - 1 and row[rx + 1]:
                             rx += 1
-                        single_leg_cuff_w = float(rx - lx)
-                        if single_leg_cuff_w > 0.48 * local_tibia:
+                        if float(rx - lx) > 0.48 * local_tibia:
                             ankle_occluded_by_trouser = True
             elif knee is not None and knee.confidence >= 0.35 and wb_contact is not None:
-                # Ankle low-confidence/occluded by trousers while knee and WholeBody foot are visible
                 ankle_occluded_by_trouser = True
                 anchor_xy = (float(0.35 * knee.x + 0.65 * wb_contact[0]), float(wb_contact[1] - local_expected_drop))
 
@@ -252,26 +289,19 @@ class FootLocalizationEngine:
                         fy = float(y_lo + bot_y_rel)
                         mask_contact = (fx, fy)
 
-            # Fuse WholeBody foot landmarks + SAM2/YOLO mask sole boundary
-            # Physical fact: WholeBody heel/toe keypoints sit at the internal skeletal foot joints
-            # (typically 6-14 px ABOVE the outer rubber outsole), whereas connected mask_contact
-            # tracks the true ground-contact outsole. NEVER drag mask_contact UP by 45% into the shoe!
+            # Fuse WholeBody landmarks + SAM2/YOLO outsole contour
             if wb_contact is not None and mask_contact is not None:
-                # Reject shadow bleed in mask_contact when mask drops far below WholeBody skeletal foot
                 if mask_contact[1] - wb_contact[1] > max(12.0, 0.85 * local_expected_drop):
                     fy = float(min(h_img - 1.0, wb_contact[1] + 0.30 * local_expected_drop))
                     foot_pts[side] = (float(wb_contact[0]), fy)
                     methods_used.append("wholebody_foot_shadow_guard")
                     warnings.append(f"{side} 足底掩码低于 WholeBody 骨骼足点过多，已以 WholeBody+鞋底厚护栏防阴影漂移。")
                 elif mask_contact[1] >= wb_contact[1]:
-                    # Normal grounded shoe/barefoot: mask_contact[1] is the outer sole touching ground,
-                    # stabilized horizontally with WholeBody skeletal foot x.
                     fy = float(mask_contact[1])
                     fx = float(0.50 * wb_contact[0] + 0.50 * mask_contact[0])
                     foot_pts[side] = (fx, fy)
                     methods_used.append("wholebody_mask_sole_fusion")
                 else:
-                    # Mask under-segmented the very bottom of the foot: trust lower WholeBody landmark
                     fy = float(wb_contact[1])
                     fx = float(0.55 * wb_contact[0] + 0.45 * mask_contact[0])
                     foot_pts[side] = (fx, fy)
@@ -313,6 +343,26 @@ class FootLocalizationEngine:
         ground_contact_verifiable = True
         failure_reason: Optional[str] = None
         foot_bottom: Optional[Tuple[float, float]] = None
+        below_knee_occluded = False
+        dual_foot_depth_mismatch = False
+        foot_unc_px = 4.0
+
+        # Phase 04 Check A: Dual-foot depth inconsistency (NEVER average feet at different depths!)
+        if (
+            left_f is not None
+            and right_f is not None
+            and left_foot_depth is not None
+            and right_foot_depth is not None
+            and left_foot_depth > 1e-4
+            and right_foot_depth > 1e-4
+        ):
+            rel_depth_diff = abs(left_foot_depth - right_foot_depth) / max(0.5 * (left_foot_depth + right_foot_depth), 1e-4)
+            if rel_depth_diff >= 0.08:
+                dual_foot_depth_mismatch = True
+                scenario_tags.append("dual_foot_depth_mismatch")
+                warnings.append(
+                    f"检测到左右脚深度显著不一致（相对差 {rel_depth_diff*100:.1f}%），禁止平均双脚位置，已锁定与躯干/地面最匹配的承重足。"
+                )
 
         if left_f is None and right_f is None:
             if touches_bottom:
@@ -321,6 +371,8 @@ class FootLocalizationEngine:
                 failure_reason = "foot_bottom_border_cropped"
                 method = "failed"
                 quality = 0.0
+                foot_unc_px = 40.0
+                invisible_landmarks.append("ground_contact")
                 warnings.append("脚底被画面下边缘裁切，拒绝作为有效接地点。")
             elif mask is not None and mask.sum() > 30:
                 ys, xs = np.where(mask > 0)
@@ -329,18 +381,35 @@ class FootLocalizationEngine:
                 cx = float(np.median(bot_xs)) if len(bot_xs) > 0 else box.center[0]
                 foot_bottom = (cx, bot_y)
                 method = "mask_bottom_contour_no_ankle"
-                foot_state = "foot_occluded"
+                # Distinguish below-knee occlusion (knees visible, feet/ankles hidden!) vs general foot occlusion
+                if visible_knee_ys:
+                    below_knee_occluded = True
+                    foot_state = "below_knee_occluded"
+                    failure_reason = "below_knee_occlusion_ground_contact_invisible"
+                    scenario_tags.append("below_knee_occluded")
+                    quality = 0.22
+                    foot_unc_px = 35.0
+                    warnings.append("膝盖可见但双踝与足部关键点完全被遮挡（膝下遮挡），禁止靠固定人体比例伪造高置信度脚底！")
+                else:
+                    foot_state = "foot_occluded"
+                    failure_reason = "foot_occluded_no_landmarks"
+                    scenario_tags.append("foot_occluded")
+                    quality = 0.25
+                    foot_unc_px = 32.0
+                    warnings.append("未检测到踝部或足部关键点，无法验证真实地面接触点，仅输出低可信轮廓底边。")
                 ground_contact_verifiable = False
-                failure_reason = "foot_occluded_no_landmarks"
-                quality = 0.35
-                warnings.append("未检测到踝部或足部关键点，无法验证真实地面接触点，仅输出低可信轮廓底边。")
+                invisible_landmarks.append("ground_contact")
             else:
                 foot_bottom = None
                 method = "failed"
-                foot_state = "foot_occluded"
+                foot_state = "below_knee_occluded" if visible_knee_ys else "foot_occluded"
+                below_knee_occluded = bool(visible_knee_ys)
                 ground_contact_verifiable = False
-                failure_reason = "foot_occluded_no_ground_contact"
+                failure_reason = "below_knee_occlusion_ground_contact_invisible" if below_knee_occluded else "foot_occluded_no_ground_contact"
+                scenario_tags.append(foot_state)
                 quality = 0.0
+                foot_unc_px = 45.0
+                invisible_landmarks.append("ground_contact")
                 warnings.append("脚底定位失败：脚部被严重遮挡或缺失。")
         else:
             valid_sides = [(s, p) for s, p in (("left", left_f), ("right", right_f)) if p is not None]
@@ -360,7 +429,6 @@ class FootLocalizationEngine:
                     side_knee_angles.get("left", 180.0) >= 158.0
                     and side_knee_angles.get("right", 180.0) >= 158.0
                 )
-
                 both_flat_wholebody_feet = (
                     heel_pts["left"] is not None
                     and toe_pts["left"] is not None
@@ -370,7 +438,6 @@ class FootLocalizationEngine:
                     and abs(heel_pts["right"][1] - toe_pts["right"][1]) <= 4.0
                 )
 
-                # Check step / slope / lifted foot / stride / apart / together
                 if (foot_floor_depth_jump is not None and abs(foot_floor_depth_jump) >= 0.14) or (
                     surface_slope_deg is not None and abs(surface_slope_deg) > 6.0
                 ):
@@ -379,56 +446,130 @@ class FootLocalizationEngine:
                     foot_bottom = (float(lower_pt[0]), float(y_max))
                     ground_contact_verifiable = False
                     failure_reason = "standing_on_elevated_step_or_slope"
+                    if surface_slope_deg is not None and abs(surface_slope_deg) > 6.0:
+                        scenario_tags.append("on_slope")
+                    else:
+                        scenario_tags.append("on_elevated_step")
                     warnings.append("检测到足底位于台阶、高台或显著斜坡上，地面接触高度与基准地平面不一致。")
                 elif asym_ratio >= 0.14 and both_knees_straight and both_flat_wholebody_feet and stance_width_ratio < 0.25:
-                    # Two straight legs with flat horizontal WholeBody soles resting at drastically different levels
                     foot_state = "elevated_step_or_slope"
                     weight_bearing_side = lower_side
                     foot_bottom = (float(lower_pt[0]), float(y_max))
                     ground_contact_verifiable = False
                     failure_reason = "bilateral_step_elevation_mismatch"
+                    scenario_tags.append("on_elevated_step")
                     warnings.append(
                         f"双直立平放足底高度差异常 ({foot_asym_px:.1f}px)，疑似站立于台阶或斜坡，无法可靠验证共面接地。"
                     )
+                elif dual_foot_depth_mismatch:
+                    # Pick the foot closest in depth to torso_depth (or lower planted foot)
+                    if torso_depth is not None and left_foot_depth is not None and right_foot_depth is not None:
+                        chosen_side = "left" if abs(left_foot_depth - torso_depth) <= abs(right_foot_depth - torso_depth) else "right"
+                        chosen_pt = pt_l if chosen_side == "left" else pt_r
+                    else:
+                        chosen_side, chosen_pt = lower_side, lower_pt
+                    foot_state = "mid_stride"
+                    stride_detected = True
+                    weight_bearing_side = chosen_side
+                    foot_bottom = (float(chosen_pt[0]), float(chosen_pt[1]))
+                    foot_unc_px = max(foot_unc_px, 11.0)
                 elif asym_ratio >= 0.055 or (asym_ratio >= 0.042 and upper_knee_bent):
-                    # Single foot clearly lifted off ground -> lock strictly to lower planted weight-bearing foot!
                     foot_state = "single_foot_lifted"
                     stride_detected = True
                     weight_bearing_side = lower_side
                     foot_bottom = (float(lower_pt[0]), float(y_max))
+                    scenario_tags.append("single_foot_lifted")
                     warnings.append(
                         f"检测到单脚抬起（双足高度差 {foot_asym_px:.1f}px），已严格锁定 {lower_side} 侧承重着地足，禁止平均双足。"
                     )
                 elif asym_ratio >= 0.030 or stance_width_ratio >= 0.26:
-                    # Mid-stride -> strictly favor planted lower weight-bearing foot
                     foot_state = "mid_stride"
                     stride_detected = True
                     weight_bearing_side = lower_side
                     fx = float(0.75 * lower_pt[0] + 0.25 * (0.5 * (pt_l[0] + pt_r[0])))
                     fy = float(y_max)
                     foot_bottom = (fx, fy)
+                    scenario_tags.append("mid_stride")
                     warnings.append(
                         f"检测到迈步姿态（高度差 {foot_asym_px:.1f}px，跨距 {dx_feet:.1f}px），已锁定 {lower_side} 侧承重着地足。"
                     )
                 else:
-                    # Bilateral level standing: distinguish together vs apart
                     foot_state = "apart_standing" if stance_width_ratio > 0.14 else "together_standing"
                     weight_bearing_side = "both"
                     fx = 0.5 * (pt_l[0] + pt_r[0])
                     fy = 0.5 * (y_max + y_min) if asym_ratio < 0.020 else (0.85 * y_max + 0.15 * y_min)
                     foot_bottom = (float(fx), float(fy))
+                    scenario_tags.append(foot_state)
             else:
                 weight_bearing_side, foot_bottom = valid_sides[0]
                 foot_state = "foot_occluded"
+                scenario_tags.append("single_foot_occluded")
                 warnings.append("仅检测到单侧有效足部，另一侧可能被遮挡或出画。")
+
+            # Phase 04 Check B: Below-knee biomechanical truncation & foreground occlusion guard (OI-06 fix!)
+            # Standing human anatomy invariant: (sole_y - knee_y) / (knee_y - hip_y) is ~1.08-1.28;
+            # when a foreground obstacle hides the shins/ankles/feet below knees, the mask & hallucinated
+            # ankles terminate abnormally close to the knees (< 0.72 * thigh_px) while knees remain straight!
+            if (
+                not touches_bottom
+                and foot_bottom is not None
+                and side_thighs
+                and visible_knee_ys
+                and (pose is None or pose.posture not in ("sitting", "crouching"))
+            ):
+                mean_thigh = float(np.mean(list(side_thighs.values())))
+                mean_knee_y = float(np.mean(visible_knee_ys))
+                knees_upright = (not side_knee_angles) or (min(side_knee_angles.values()) >= 142.0)
+                observed_knee_to_sole = float(foot_bottom[1] - mean_knee_y)
+
+                # Also check if mask terminates abruptly in a wide flat horizontal occlusion cut below knees
+                flat_occluder_cut = False
+                if mask is not None and mask.sum() > 50 and mean_thigh > 15.0:
+                    ys_m, xs_m = np.where(mask > 0)
+                    if len(ys_m) > 20:
+                        bot_y_m = int(np.percentile(ys_m, 99.0))
+                        band_xs = xs_m[ys_m >= bot_y_m - 2]
+                        torso_mid_y = int(np.clip(round(box.y1 + 0.35 * person_h), 0, h_img - 1))
+                        torso_xs = np.where(mask[torso_mid_y, :] > 0)[0]
+                        if len(band_xs) > 4 and len(torso_xs) > 4:
+                            bot_span = float(band_xs.max() - band_xs.min())
+                            torso_span = float(torso_xs.max() - torso_xs.min())
+                            if bot_span >= 0.78 * max(torso_span, 10.0) and (bot_y_m - mean_knee_y) < 0.90 * mean_thigh:
+                                flat_occluder_cut = True
+
+                ankles_weak = all(
+                    (keypoints.get(f"{s}_ankle") is None or keypoints[f"{s}_ankle"].confidence < 0.55)
+                    for s in ("left", "right")
+                )
+                severe_shin_truncation = knees_upright and mean_thigh >= 22.0 and observed_knee_to_sole < 0.72 * mean_thigh
+                moderate_shin_truncation_weak = (
+                    knees_upright
+                    and mean_thigh >= 22.0
+                    and observed_knee_to_sole < 0.84 * mean_thigh
+                    and (flat_occluder_cut or (ankles_weak and not any_wb_foot_visible))
+                )
+                if severe_shin_truncation or moderate_shin_truncation_weak:
+                    below_knee_occluded = True
+                    foot_state = "below_knee_occluded"
+                    ground_contact_verifiable = False
+                    failure_reason = "below_knee_occlusion_ground_contact_invisible"
+                    scenario_tags.append("below_knee_occluded")
+                    invisible_landmarks.append("ground_contact")
+                    foot_unc_px = max(foot_unc_px, 32.0)
+                    warnings.append(
+                        f"检测到膝下遮挡/小腿掩码截断（膝-足比={observed_knee_to_sole / max(mean_thigh, 1.0):.2f} < 0.72），"
+                        "真实脚底不可见，禁止用固定人体比例伪造高置信接地点！"
+                    )
 
             # Override state if cropped at bottom border or wide trouser hides ankle
             if touches_bottom or (foot_bottom is not None and foot_bottom[1] >= h_img - 3.0):
                 foot_state = "bottom_border_cropped"
                 ground_contact_verifiable = False
                 failure_reason = "foot_bottom_border_cropped"
+                invisible_landmarks.append("ground_contact")
             elif trouser_cuff_flags and foot_state in ("together_standing", "apart_standing", "unknown"):
                 foot_state = "trouser_covering_ankle"
+                scenario_tags.append("trouser_covering_ankle")
                 warnings.append("检测到裤脚遮挡脚踝区域，已结合足部轮廓与 WholeBody 特征补偿定位。")
 
             method = methods_used[0] if methods_used else "ankle_to_sole_anatomical_extrapolation"
@@ -443,19 +584,35 @@ class FootLocalizationEngine:
             base_q = 0.93 if any(m in high_precision_methods for m in methods_used) else (
                 0.80 if "wholebody_foot_keypoints" in methods_used else 0.65
             )
-            if len(valid_sides) == 1:
+            if below_knee_occluded:
+                base_q = min(base_q, 0.24)
+            elif len(valid_sides) == 1:
                 base_q -= 0.14
+                foot_unc_px = max(foot_unc_px, 10.0)
             elif foot_state in ("mid_stride", "single_foot_lifted"):
                 base_q -= 0.06
+                foot_unc_px = max(foot_unc_px, 7.5)
             elif foot_state == "trouser_covering_ankle":
                 base_q -= 0.08
+                foot_unc_px = max(foot_unc_px, 9.0)
             elif foot_state == "elevated_step_or_slope":
                 base_q *= 0.35
+                foot_unc_px = max(foot_unc_px, 24.0)
+            if dual_foot_depth_mismatch:
+                base_q -= 0.12
             if touches_bottom:
                 base_q *= 0.25
+                foot_unc_px = max(foot_unc_px, 38.0)
             quality = float(np.clip(base_q, 0.0, 1.0))
 
-        # Footwear & sole thickness analysis (barefoot | sneaker_flat | high_heel | unknown)
+        # Phase 04 Check C: Complex background clutter around sole contour
+        bg_clutter = self._compute_boundary_clutter(image_bgr, foot_bottom, int(max(12, 0.25 * tibia_px)))
+        if bg_clutter >= 0.55:
+            scenario_tags.append("complex_background_foot")
+            foot_unc_px += 3.5 * bg_clutter
+            quality = float(np.clip(quality - 0.05 * bg_clutter, 0.0, 1.0))
+
+        # Phase 04 Footwear & sole thickness analysis (barefoot | sneaker_flat | platform_thick_sole | high_heel | unknown)
         shoes_detected: Optional[bool] = None
         shoe_type = "unknown"
         sole_thickness_cm = 0.0
@@ -469,44 +626,54 @@ class FootLocalizationEngine:
         elif side_orientations:
             foot_orientation_deg = float(np.mean(list(side_orientations.values())))
 
-        planted_heel_raise = side_heel_raise_px.get(planted_side, 0.0) if planted_side in side_heel_raise_px else (
-            max(side_heel_raise_px.values()) if side_heel_raise_px else 0.0
-        )
-
-        # Check side/oblique profile foot arch slope for genuine high-heel detection.
-        # In a FRONTAL view, flat toes pointing toward the camera naturally have toe.y > heel.y
-        # due to 3D perspective; ONLY classify high_heel when horizontal foot span confirms side/oblique view!
+        # OI-04 Fix: Stricter profile high-heel geometry + mask under-arch hollow gap check!
+        # Prevents frontal-oblique flat shoes from falsely triggering high_heel, and separates platform_thick_sole.
         side_high_heel_evidence = False
+        max_arch_hollow = 0.0
         for s_chk in (("left", "right") if planted_side == "both" else (planted_side,)):
             h_pt, t_pt = heel_pts.get(s_chk), toe_pts.get(s_chk)
             if h_pt is not None and t_pt is not None and tibia_px > 10.0:
                 dx_abs = abs(t_pt[0] - h_pt[0])
                 dy_down = t_pt[1] - h_pt[1]
-                # Side/oblique foot profile has clear horizontal heel-to-toe length (>= 0.14 * tibia)
-                if dx_abs >= 0.14 * tibia_px and (dy_down / dx_abs) >= 0.35 and dy_down >= 0.075 * tibia_px:
-                    side_high_heel_evidence = True
+                arch_hollow = self._measure_under_arch_hollow(mask, h_pt, t_pt, foot_bottom)
+                max_arch_hollow = max(max_arch_hollow, arch_hollow)
+                # Genuine profile high heel: clear horizontal span (>= 0.20*tibia) + steep pitch (>= 0.42)
+                # corroborated by EITHER an under-arch mask gap (>= 0.15) OR extreme heel lift (>= 0.12*tibia).
+                if dx_abs >= 0.20 * tibia_px and (dy_down / dx_abs) >= 0.42:
+                    if (arch_hollow >= 0.15 and dy_down >= 0.08 * tibia_px) or (dy_down >= 0.12 * tibia_px):
+                        side_high_heel_evidence = True
 
-        if ankle_drops and tibia_px > 10.0:
+        if ankle_drops and tibia_px > 10.0 and not below_knee_occluded:
             mean_drop = float(np.mean(ankle_drops))
             drop_ratio = mean_drop / tibia_px
-            if side_high_heel_evidence and drop_ratio >= 0.27:
+            if side_high_heel_evidence and drop_ratio >= 0.28:
                 shoes_detected = True
                 shoe_type = "high_heel"
                 sole_thickness_cm = float(round(np.clip((drop_ratio - 0.175) * 45.0, 4.5, 9.5), 1))
-                warnings.append(f"检测到疑似高跟鞋/坡跟鞋姿态（估算跟高约 {sole_thickness_cm:.1f}cm），可能显著抬高实测身高。")
-            elif drop_ratio >= 0.225:
+                scenario_tags.append("footwear_high_heel")
+                warnings.append(f"检测到高跟鞋姿态（估算跟高约 {sole_thickness_cm:.1f}cm），可能显著抬高实测身高。")
+            elif (not side_high_heel_evidence) and drop_ratio >= 0.255 and max_arch_hollow < 0.15:
+                shoes_detected = True
+                shoe_type = "platform_thick_sole"
+                sole_thickness_cm = float(round(np.clip((drop_ratio - 0.175) * 42.0, 3.5, 6.5), 1))
+                scenario_tags.append("footwear_platform_thick_sole")
+                warnings.append(f"检测到厚底鞋/松糕鞋（连续平底、估算鞋底厚约 {sole_thickness_cm:.1f}cm），实测身高偏高。")
+            elif drop_ratio >= 0.215:
                 shoes_detected = True
                 shoe_type = "sneaker_flat"
-                sole_thickness_cm = float(round(np.clip((drop_ratio - 0.175) * 40.0, 1.5, 4.5), 1))
+                sole_thickness_cm = float(round(np.clip((drop_ratio - 0.175) * 40.0, 1.5, 3.8), 1))
+                scenario_tags.append("footwear_sneaker_flat")
             elif drop_ratio <= 0.195 and mask is not None and foot_bottom is not None:
                 non_skin = self._check_shoe_color_non_skin(image_bgr, foot_bottom, int(max(4, expected_ankle_to_sole_px)))
                 shoes_detected = non_skin
                 shoe_type = "sneaker_flat" if non_skin else "barefoot"
                 sole_thickness_cm = 2.0 if non_skin else 0.0
+                scenario_tags.append("footwear_sneaker_flat" if non_skin else "footwear_barefoot")
             else:
                 shoes_detected = True
                 shoe_type = "sneaker_flat"
                 sole_thickness_cm = 2.2
+                scenario_tags.append("footwear_sneaker_flat")
 
         return FootLocalizationResult(
             left_foot_xy=left_f,
@@ -528,8 +695,59 @@ class FootLocalizationEngine:
             foot_vertical_asymmetry_px=foot_asym_px,
             ground_contact_verifiable=ground_contact_verifiable,
             failure_reason=failure_reason,
+            below_knee_occluded=below_knee_occluded,
+            dual_foot_depth_mismatch=dual_foot_depth_mismatch,
+            background_clutter_score=bg_clutter,
+            foot_uncertainty_px=float(np.clip(foot_unc_px, 2.0, 60.0)),
+            invisible_landmarks=list(dict.fromkeys(invisible_landmarks)),
+            scenario_tags=list(dict.fromkeys(scenario_tags)),
             warnings=warnings,
         )
+
+    @staticmethod
+    def _measure_under_arch_hollow(
+        mask: Optional[np.ndarray],
+        heel_pt: Tuple[float, float],
+        toe_pt: Tuple[float, float],
+        foot_bottom: Optional[Tuple[float, float]],
+    ) -> float:
+        """Measure empty-background fraction beneath the midfoot arch between heel and toe."""
+        if mask is None or mask.sum() < 30:
+            return 0.0
+        h, w = mask.shape[:2]
+        x_lo = int(np.clip(min(heel_pt[0], toe_pt[0]) + 0.25 * abs(toe_pt[0] - heel_pt[0]), 0, w - 1))
+        x_hi = int(np.clip(max(heel_pt[0], toe_pt[0]) - 0.25 * abs(toe_pt[0] - heel_pt[0]), 0, w - 1))
+        y_top = int(np.clip(min(heel_pt[1], toe_pt[1]), 0, h - 1))
+        y_bot = int(np.clip(foot_bottom[1] if foot_bottom else max(heel_pt[1], toe_pt[1]), 0, h - 1))
+        if x_hi <= x_lo + 2 or y_bot <= y_top + 2:
+            return 0.0
+        patch = mask[y_top:y_bot, x_lo:x_hi] > 0
+        if patch.size == 0:
+            return 0.0
+        return float(1.0 - patch.mean())
+
+    @staticmethod
+    def _compute_boundary_clutter(
+        image_bgr: np.ndarray,
+        center_pt: Optional[Tuple[float, float]],
+        radius: int,
+    ) -> float:
+        """Estimate background edge clutter around foot boundary (0=clean, 1=heavy texture clutter)."""
+        if center_pt is None:
+            return 0.0
+        h, w = image_bgr.shape[:2]
+        x1 = max(0, int(center_pt[0]) - radius)
+        x2 = min(w, int(center_pt[0]) + radius)
+        y1 = max(0, int(center_pt[1]) - radius // 2)
+        y2 = min(h, int(center_pt[1]) + radius)
+        if x2 <= x1 + 6 or y2 <= y1 + 6:
+            return 0.0
+        gray = cv2.cvtColor(image_bgr[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+        gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+        mag = np.hypot(gx, gy)
+        # Normalize high-frequency edge density cleanly into [0, 1]
+        return float(np.clip((float(np.mean(mag > 45.0)) - 0.10) / 0.45, 0.0, 1.0))
 
     @staticmethod
     def _check_shoe_color_non_skin(

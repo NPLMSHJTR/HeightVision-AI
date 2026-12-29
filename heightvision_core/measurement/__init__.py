@@ -1,21 +1,25 @@
-"""Core Height Measurement Engine + Phase 03 AllometricModeBEstimator."""
+"""Core Height Measurement Engine & Phase 03/04 Mode B Allometric / Error Decomposition Suite."""
 
 from heightvision_core.measurement.height_engine import (
     HeightMeasurementEngine,
-    build_multi_person_comparison,
     measure_multiview_triangulation,
 )
 from heightvision_core.measurement.mode_b_estimator import (
-    AllometricModeBEstimator,
     DEFAULT_ALLOMETRIC_PRIORS,
+    AllometricModeBEstimator,
+    ModeBErrorDecomposer,
     ModeBEstimateOutput,
+    compute_legacy_raw_mode_b,
+    fuse_mode_b_estimates,
 )
 
 __all__ = [
     "HeightMeasurementEngine",
+    "measure_multiview_triangulation",
+    "DEFAULT_ALLOMETRIC_PRIORS",
     "AllometricModeBEstimator",
     "ModeBEstimateOutput",
-    "DEFAULT_ALLOMETRIC_PRIORS",
-    "measure_multiview_triangulation",
-    "build_multi_person_comparison",
+    "ModeBErrorDecomposer",
+    "compute_legacy_raw_mode_b",
+    "fuse_mode_b_estimates",
 ]

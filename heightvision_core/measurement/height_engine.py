@@ -204,12 +204,16 @@ class HeightMeasurementEngine:
         # Decoupled raw model confidence (strictly separate from measurement quality score!)
         model_conf = float(0.5 * box.confidence + 0.5 * pose.mean_confidence)
 
-        # Fatal rejection checks: missing head or foot, severe non-standing posture, top/bottom crop, unconfirmed ref
+        # Fatal rejection checks: missing head or foot, severe non-standing posture, top/bottom crop, below-knee occlusion
         cannot_locate = head_foot.head_top_xy is None or head_foot.foot_bottom_xy is None or head_foot.pixel_height_crown_to_sole < 30.0
         severe_crop = bool(seg and (seg.touches_top_border or seg.touches_bottom_border))
         non_standing_fatal = pose.posture in ("sitting", "crouching")
+        below_knee_occ_fatal = bool(
+            getattr(head_foot, "below_knee_occluded", False)
+            or head_foot.foot_state == "below_knee_occluded"
+        )
 
-        if cannot_locate or severe_crop or non_standing_fatal:
+        if cannot_locate or severe_crop or non_standing_fatal or below_knee_occ_fatal:
             rej_parts: List[str] = []
             if cannot_locate:
                 rej_parts.append("head_or_foot_localization_failed")
@@ -223,6 +227,9 @@ class HeightMeasurementEngine:
             if non_standing_fatal:
                 rej_parts.append(f"non_standing_posture({pose.posture})")
                 warnings.append(f"人物处于 {pose.posture} 姿态，不能作为站立身高测量。")
+            if below_knee_occ_fatal:
+                rej_parts.append("below_knee_occlusion_ground_contact_invisible")
+                warnings.append("人物膝下/脚底被遮挡不可见，禁止用固定比例伪造高精度站立身高，已安全拒识。")
 
             q = self.quality.evaluate("rejected", seg, pose, head_foot, reference, geometry, depth, None)
             return PersonMeasurementOutput(

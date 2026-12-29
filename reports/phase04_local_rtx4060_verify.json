@@ -1,0 +1,177 @@
+{
+  "phase": "04",
+  "verification_type": "windows_rtx4060_simultaneous_vram_and_leak_audit",
+  "os": "Windows-11-10.0.26300-SP0",
+  "python_version": "3.12.15",
+  "system_probe": {
+    "api_version": "0.4.0-experimental",
+    "recommended_tier": "recommended_local_gpu_8gb",
+    "vram_snapshot": {
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 4060",
+      "total_mb": 8187.5,
+      "free_mb": 7107.0,
+      "used_mb": 1080.5,
+      "torch_allocated_mb": 0.0,
+      "torch_reserved_mb": 0.0,
+      "source": "pytorch_cuda"
+    },
+    "acceleration": {
+      "pytorch_cuda": true,
+      "compute_capability": [
+        8,
+        9
+      ],
+      "fp16_supported": true,
+      "bf16_supported": true,
+      "onnxruntime_cuda_ep": false,
+      "onnxruntime_providers": [],
+      "tensorrt_available": false,
+      "tensorrt_version": null,
+      "onnxruntime_tensorrt_ep": false
+    },
+    "scheduler_mode": "AUTO",
+    "default_offline_privacy": true
+  },
+  "acceleration": {
+    "pytorch_cuda": true,
+    "compute_capability": [
+      8,
+      9
+    ],
+    "fp16_supported": true,
+    "bf16_supported": true,
+    "onnxruntime_cuda_ep": false,
+    "onnxruntime_providers": [],
+    "tensorrt_available": false,
+    "tensorrt_version": null,
+    "onnxruntime_tensorrt_ep": false
+  },
+  "vram_start": {
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4060",
+    "total_mb": 8187.5,
+    "free_mb": 7107.0,
+    "used_mb": 1080.5,
+    "torch_allocated_mb": 0.0,
+    "torch_reserved_mb": 0.0,
+    "source": "pytorch_cuda"
+  },
+  "vram_end": {
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4060",
+    "total_mb": 8187.5,
+    "free_mb": 7091.0,
+    "used_mb": 1096.5,
+    "torch_allocated_mb": 0.0,
+    "torch_reserved_mb": 0.0,
+    "source": "pytorch_cuda"
+  },
+  "fp16_parity": {
+    "tested": true,
+    "pytorch_version": "2.14.0+cu126",
+    "cuda_version": "12.6",
+    "fp16_max_diff": 0.002356
+  },
+  "concurrent_recommended_stack_leak_test": {
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4060",
+    "cycles": 3,
+    "simulated_models_mb": [
+      450,
+      1080,
+      380,
+      860
+    ],
+    "baseline_allocated_mb": 0.0,
+    "final_allocated_mb": 0.0,
+    "net_vram_drift_mb": 0.0,
+    "zero_leak_verified": true,
+    "cycle_logs": [
+      {
+        "cycle": 1,
+        "concurrent_live_mb": 2770.0,
+        "peak_allocated_mb": 2770.0,
+        "after_unload_mb": 0.0
+      },
+      {
+        "cycle": 2,
+        "concurrent_live_mb": 2770.0,
+        "peak_allocated_mb": 2770.0,
+        "after_unload_mb": 0.0
+      },
+      {
+        "cycle": 3,
+        "concurrent_live_mb": 2770.0,
+        "peak_allocated_mb": 2770.0,
+        "after_unload_mb": 0.0
+      }
+    ]
+  },
+  "concurrent_with_rtmpose_budget_leak_test": {
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4060",
+    "cycles": 2,
+    "simulated_models_mb": [
+      450,
+      1080,
+      380,
+      860,
+      2442
+    ],
+    "baseline_allocated_mb": 0.0,
+    "final_allocated_mb": 0.0,
+    "net_vram_drift_mb": 0.0,
+    "zero_leak_verified": true,
+    "cycle_logs": [
+      {
+        "cycle": 1,
+        "concurrent_live_mb": 5212.0,
+        "peak_allocated_mb": 5212.0,
+        "after_unload_mb": 0.0
+      },
+      {
+        "cycle": 2,
+        "concurrent_live_mb": 5212.0,
+        "peak_allocated_mb": 5212.0,
+        "after_unload_mb": 0.0
+      }
+    ]
+  },
+  "desktop_api_session": {
+    "api_version": "0.4.0-experimental",
+    "session_ready": true,
+    "active_plan": {
+      "scheduler_mode": "AUTO",
+      "execution_target": "local_gpu",
+      "device": "cuda",
+      "detector_model": "yolo11m",
+      "secondary_detector": "rtdetr_l",
+      "segmenter_model": "yolo11n_seg",
+      "use_two_stage_segmentation": true,
+      "pose_model": "vitpose_base",
+      "secondary_pose_model": null,
+      "use_smart_pose_router": false,
+      "depth_model": "depth_anything_v2_small",
+      "use_fp16": true,
+      "tensorrt_available": false,
+      "ort_cuda_ep_available": false,
+      "estimated_vram_mb": 3250.0,
+      "free_vram_mb": 7107.0,
+      "cloud_upload_permitted": false,
+      "environment_role_note": "默认本地离线推理（Windows RTX GPU / CPU），用户图片不离开本地设备。",
+      "notes": [
+        "本地 GPU 离线优先（可用显存 7107 MB，默认不上传用户照片）。"
+      ]
+    },
+    "vram_before_mb": 0.0,
+    "vram_after_mb": 0.0
+  },
+  "desktop_api_unload": {
+    "unloaded": true,
+    "torch_allocated_before_mb": 0.0,
+    "torch_allocated_after_mb": 0.0,
+    "reclaimed_mb": 0.0,
+    "residual_leak_detected": false
+  }
+}

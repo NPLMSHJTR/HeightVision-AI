@@ -90,6 +90,10 @@ class ModeBEstimateOutput:
     suitable_for_actual_measurement: bool = False
     feature_contributions_cm: Dict[str, float] = field(default_factory=dict)
     observed_ratios: Dict[str, float] = field(default_factory=dict)
+    # Phase 04 cross-population & pediatric misuse guard
+    applicable_population: str = "adults_only_18_to_65_standing"
+    out_of_domain_suspected: bool = False
+    out_of_domain_reason: Optional[str] = None
     disclaimer: str = (
         "【AI视觉估算提示 / LOW_CONFIDENCE_ESTIMATE】当前结果基于无标定人体异速比例先验估算，"
         "缺乏已知物理参照物与相机标定约束，存在尺度不可辨识性，绝不适合作为精确测量依据！"
@@ -246,7 +250,9 @@ class AllometricModeBEstimator:
                 observed["crown_to_eye_ratio"] = round(cr_eye_ratio, 4)
                 z = _bounded_z(cr_eye_ratio, p["mu_crown_to_eye_ratio"], p["sd_crown_to_eye_ratio"])
                 # Attenuate when hat or thick hair adds cranial uncertainty
-                att = 0.45 if head_foot.hat_detected else (0.75 if head_foot.hair_category == "long_or_curly_hair" else 1.0)
+                att = 0.45 if head_foot.hat_detected else (
+                    0.75 if head_foot.hair_category in ("long_or_curly_hair", "long_hair", "puffy_curly_hair") else 1.0
+                )
                 contribs["cranial_allometry"] = round(float(att * p["w_crown_to_eye_cm"] * z), 2)
                 if head_foot.hat_detected:
                     factors.append("佩戴帽子/头饰影响了头身比特征权重。")
@@ -297,7 +303,35 @@ class AllometricModeBEstimator:
         if not contribs:
             factors.append("有效人体比例特征不足，退回成人总体先验均值（极低可信度）。")
 
-        # Dampen feature shift further under severe perspective risk
+        # Phase 04 Section 5.2: Pediatric / child & extreme atypical body-proportion guard
+        # Children have markedly larger head-to-stature ratio (crown_to_eye/H > 0.088 or crown_to_shoulder/H > 0.220)
+        # and shorter leg-to-height ratio (< 0.425). NEVER blindly apply adult priors to suspected children!
+        out_of_domain = False
+        ood_reason: Optional[str] = None
+        cr_eye_obs = observed.get("crown_to_eye_ratio")
+        cr_sh_obs = observed.get("crown_to_shoulder_ratio")
+        leg_obs = observed.get("leg_to_height_ratio")
+        pediatric_cues = 0
+        if cr_eye_obs is not None and cr_eye_obs > 0.088:
+            pediatric_cues += 1
+        if cr_sh_obs is not None and cr_sh_obs > 0.215:
+            pediatric_cues += 1
+        if leg_obs is not None and leg_obs < 0.435:
+            pediatric_cues += 1
+        if pediatric_cues >= 2 or (cr_eye_obs is not None and cr_eye_obs > 0.098):
+            out_of_domain = True
+            ood_reason = "suspected_pediatric_or_atypical_head_body_ratio"
+            factors.append(
+                "【人群域外告警】检测到头身比偏大/下肢比偏短（疑似儿童或特殊体型），严禁直接套用成人异速比例模型作为真实身高！"
+            )
+
+        # Also check footwear & clothing confounding factors explicitly
+        if head_foot.shoe_type in ("high_heel", "platform_thick_sole"):
+            factors.append(f"鞋型混杂因素：检测到 {head_foot.shoe_type}（估算鞋底 {head_foot.estimated_sole_thickness_cm:.1f}cm），拉长了视觉下肢比例。")
+        if head_foot.foot_state == "trouser_covering_ankle":
+            factors.append("衣物混杂因素：宽松裤脚遮挡脚踝，增大比例估计噪声。")
+
+        # Dampen feature shift further under severe perspective risk or OOD flag
         persp_damp = 0.55 if perspective_risk_level == "high" else (0.85 if perspective_risk_level == "moderate" else 1.0)
         raw_shift = float(sum(contribs.values()))
         damped_shift = float(
@@ -309,8 +343,10 @@ class AllometricModeBEstimator:
         )
         est_height = float(np.clip(float(p["population_mean_cm"]) + damped_shift, 142.0, 198.0))
 
-        # Honest uncertainty reflects irreducible monocular scale ambiguity + perspective/pose risk
+        # Honest uncertainty reflects irreducible monocular scale ambiguity + perspective/pose/OOD risk
         sigma = float(p["residual_sigma_cm"])
+        if out_of_domain:
+            sigma += 8.0
         if perspective_risk_level == "high":
             sigma += 2.8
         elif perspective_risk_level == "moderate":
@@ -336,7 +372,7 @@ class AllometricModeBEstimator:
             estimated_height_cm=round(est_height, 2),
             prediction_interval_cm=pred_interval,
             uncertainty_cm=round(sigma, 2),
-            confidence_grade="LOW_CONFIDENCE_ESTIMATE",
+            confidence_grade="OUT_OF_DOMAIN_UNRELIABLE" if out_of_domain else "LOW_CONFIDENCE_ESTIMATE",
             estimation_method=method_name,
             prior_source=str(p["prior_source"]),
             influencing_factors=factors,
@@ -346,4 +382,228 @@ class AllometricModeBEstimator:
             suitable_for_actual_measurement=False,
             feature_contributions_cm=contribs,
             observed_ratios=observed,
+            applicable_population="out_of_domain_flagged_do_not_apply_adult_prior" if out_of_domain else "adults_only_18_to_65_standing",
+            out_of_domain_suspected=out_of_domain,
+            out_of_domain_reason=ood_reason,
         )
+
+
+def compute_legacy_raw_mode_b(
+    pose: PoseAnalysisResult,
+    head_foot: HeadFootLocalization,
+    person_h_px: float,
+) -> Optional[float]:
+    """Reproduce Phase 02.2 reciprocal Mode B baseline (crown-to-eye / crown-to-shoulder) for 5-model ablation."""
+    if person_h_px < 40.0 or head_foot.head_top_xy is None or head_foot.foot_bottom_xy is None:
+        return None
+    kps = pose.keypoints
+    ests: List[float] = []
+    eyes = [kps[n] for n in ("left_eye", "right_eye") if n in kps and kps[n].confidence >= 0.30]
+    shs = [kps[n] for n in ("left_shoulder", "right_shoulder") if n in kps and kps[n].confidence >= 0.30]
+    if eyes:
+        r = (float(np.mean([e.y for e in eyes])) - head_foot.head_top_xy[1]) / person_h_px
+        if 0.03 < r < 0.14:
+            ests.append(float(np.clip(11.2 / r, 130.0, 215.0)))
+    if shs:
+        r = (float(np.mean([s.y for s in shs])) - head_foot.head_top_xy[1]) / person_h_px
+        if 0.10 < r < 0.28:
+            ests.append(float(np.clip(30.5 / r, 130.0, 215.0)))
+    if not ests:
+        return 170.0
+    return round(float(np.mean(ests)), 2)
+
+
+def fuse_mode_b_estimates(
+    default_out: ModeBEstimateOutput,
+    bodym_out: ModeBEstimateOutput,
+) -> ModeBEstimateOutput:
+    """Inverse-variance fusion of adult default allometry and BodyM-train aligned estimator."""
+    if default_out.estimated_height_cm is None and bodym_out.estimated_height_cm is None:
+        return default_out
+    if default_out.estimated_height_cm is None:
+        return bodym_out
+    if bodym_out.estimated_height_cm is None:
+        return default_out
+    w1 = 1.0 / max(default_out.uncertainty_cm ** 2, 1.0)
+    w2 = 1.0 / max(bodym_out.uncertainty_cm ** 2, 1.0)
+    h_fused = (w1 * default_out.estimated_height_cm + w2 * bodym_out.estimated_height_cm) / (w1 + w2)
+    disagreement = abs(default_out.estimated_height_cm - bodym_out.estimated_height_cm)
+    sigma_fused = float(math.hypot(max(default_out.uncertainty_cm, bodym_out.uncertainty_cm) * 0.96, 0.5 * disagreement))
+    half_95 = float(max(13.5, 1.96 * sigma_fused))
+    return ModeBEstimateOutput(
+        estimated_height_cm=round(h_fused, 2),
+        prediction_interval_cm=(round(h_fused - half_95, 2), round(h_fused + half_95, 2)),
+        uncertainty_cm=round(sigma_fused, 2),
+        confidence_grade="OUT_OF_DOMAIN_UNRELIABLE" if (default_out.out_of_domain_suspected or bodym_out.out_of_domain_suspected) else "LOW_CONFIDENCE_ESTIMATE",
+        estimation_method="inverse_variance_allometric_bodym_fusion",
+        prior_source=f"fusion({default_out.prior_source}+{bodym_out.prior_source})",
+        influencing_factors=list(dict.fromkeys(default_out.influencing_factors + bodym_out.influencing_factors)),
+        perspective_risk=bool(default_out.perspective_risk or bodym_out.perspective_risk),
+        perspective_risk_level=default_out.perspective_risk_level,
+        proportion_prior_dependent=True,
+        suitable_for_actual_measurement=False,
+        feature_contributions_cm=dict(bodym_out.feature_contributions_cm),
+        observed_ratios=dict(bodym_out.observed_ratios),
+        applicable_population=default_out.applicable_population,
+        out_of_domain_suspected=bool(default_out.out_of_domain_suspected or bodym_out.out_of_domain_suspected),
+        out_of_domain_reason=default_out.out_of_domain_reason or bodym_out.out_of_domain_reason,
+    )
+
+
+class ModeBErrorDecomposer:
+    """Section 5.1 & 5.3 error decomposition & person_id-isolated 5-variant Mode B evaluation suite."""
+
+    @staticmethod
+    def _metrics_from_pairs(
+        gt_vals: List[float],
+        pred_vals: List[float],
+        intervals: List[Tuple[float, float]],
+    ) -> Dict[str, Any]:
+        if not gt_vals:
+            return {"count": 0}
+        gt = np.asarray(gt_vals, dtype=np.float64)
+        pr = np.asarray(pred_vals, dtype=np.float64)
+        signed = pr - gt
+        abs_e = np.abs(signed)
+        cov = [1.0 if (lo <= g <= hi) else 0.0 for g, (lo, hi) in zip(gt_vals, intervals)]
+        widths = [float(hi - lo) for lo, hi in intervals]
+        return {
+            "count": int(len(gt)),
+            "mae_cm": round(float(np.mean(abs_e)), 3),
+            "rmse_cm": round(float(np.sqrt(np.mean(signed ** 2))), 3),
+            "median_ae_cm": round(float(np.median(abs_e)), 3),
+            "mean_bias_cm": round(float(np.mean(signed)), 3),
+            "p90_cm": round(float(np.percentile(abs_e, 90)), 3),
+            "p95_cm": round(float(np.percentile(abs_e, 95)), 3),
+            "interval_coverage_rate": round(float(np.mean(cov)), 4) if cov else None,
+            "mean_interval_width_cm": round(float(np.mean(widths)), 2) if widths else None,
+        }
+
+    @classmethod
+    def decompose_errors(cls, records: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Decompose Mode B residuals across height bins, pose, footwear, perspective, occlusion & proportions.
+
+        Each record should contain: `person_id`, `gt_height_cm`, `pred_height_cm`, `interval_cm`,
+        and optional metadata (`pose_category`, `footwear_category`, `perspective_risk_level`,
+        `occlusion_level`, `leg_to_height_ratio`, `capture_distance_m`, `age_group`).
+        """
+        valid = [r for r in records if r.get("gt_height_cm") is not None and r.get("pred_height_cm") is not None]
+        if not valid:
+            return {"count": 0, "by_height_bin": {}, "by_factor": {}}
+
+        def _height_bin(h: float) -> str:
+            if h < 160.0:
+                return "<160cm"
+            if h < 170.0:
+                return "160-170cm"
+            if h < 180.0:
+                return "170-180cm"
+            return ">=180cm"
+
+        def _group_stats(key_fn) -> Dict[str, Any]:
+            buckets: Dict[str, List[Dict[str, Any]]] = {}
+            for r in valid:
+                k = str(key_fn(r))
+                buckets.setdefault(k, []).append(r)
+            out = {}
+            for k, rows in sorted(buckets.items()):
+                gt_l = [float(x["gt_height_cm"]) for x in rows]
+                pr_l = [float(x["pred_height_cm"]) for x in rows]
+                iv_l = [
+                    (float(x["interval_cm"][0]), float(x["interval_cm"][1]))
+                    if x.get("interval_cm") else (float(x["pred_height_cm"]) - 18.0, float(x["pred_height_cm"]) + 18.0)
+                    for x in rows
+                ]
+                out[k] = cls._metrics_from_pairs(gt_l, pr_l, iv_l)
+            return out
+
+        return {
+            "count": len(valid),
+            "by_height_bin": _group_stats(lambda r: _height_bin(float(r["gt_height_cm"]))),
+            "by_pose": _group_stats(lambda r: r.get("pose_category", "unknown")),
+            "by_footwear": _group_stats(lambda r: r.get("footwear_category", "unknown")),
+            "by_perspective_risk": _group_stats(lambda r: r.get("perspective_risk_level", "unknown")),
+            "by_occlusion": _group_stats(lambda r: r.get("occlusion_level", "none")),
+            "by_proportion_tertile": _group_stats(
+                lambda r: (
+                    "short_leg_ratio(<0.49)" if (r.get("leg_to_height_ratio") or 0.51) < 0.49
+                    else ("long_leg_ratio(>0.54)" if (r.get("leg_to_height_ratio") or 0.51) > 0.54 else "typical_leg_ratio")
+                )
+            ),
+        }
+
+    @classmethod
+    def evaluate_five_variants_person_isolated(
+        cls,
+        samples: List[Dict[str, Any]],
+        n_folds: int = 5,
+    ) -> Dict[str, Any]:
+        """Compare all 5 Section 5.3 Mode B variants using strict person_id-grouped K-fold OOF calibration.
+
+        Each item in `samples` provides:
+          `person_id`, `gt_height_cm`, `raw_legacy_cm`, `allometric_cm`, `allometric_interval`,
+          `bodym_cm`, `bodym_interval`, `fusion_cm`, `fusion_interval`.
+        Variant 5 (`calibrated_person_isolated`) fits ONLY a regularized Ridge slope+intercept AND
+        conformal 95% quantile on the OTHER folds' unique person_ids, NEVER touching the evaluated person!
+        """
+        valid = [s for s in samples if s.get("gt_height_cm") is not None and s.get("fusion_cm") is not None]
+        if not valid:
+            return {"count": 0, "variants": {}}
+
+        # Group strictly by person_id so NO subject ever leaks across calibration and test folds!
+        unique_pids = sorted({str(s["person_id"]) for s in valid})
+        k_folds = max(2, min(n_folds, len(unique_pids)))
+        pid_to_fold = {pid: idx % k_folds for idx, pid in enumerate(unique_pids)}
+
+        cal_preds: List[float] = []
+        cal_intervals: List[Tuple[float, float]] = []
+        for s in valid:
+            fold = pid_to_fold[str(s["person_id"])]
+            train_rows = [r for r in valid if pid_to_fold[str(r["person_id"])] != fold]
+            if len(train_rows) >= 4:
+                x_tr = np.asarray([float(r["fusion_cm"]) for r in train_rows], dtype=np.float64)
+                y_tr = np.asarray([float(r["gt_height_cm"]) for r in train_rows], dtype=np.float64)
+                # Regularized linear recalibration shrunk toward identity (prevents overfitting small N!)
+                x_mu, y_mu = float(np.mean(x_tr)), float(np.mean(y_tr))
+                var_x = float(np.var(x_tr)) + 25.0  # strong ridge regularization
+                cov_xy = float(np.mean((x_tr - x_mu) * (y_tr - y_mu)))
+                slope = float(np.clip(0.5 * (cov_xy / var_x) + 0.5 * 1.0, 0.35, 1.15))
+                intercept = y_mu - slope * x_mu
+                # Conformal 95% residual quantile on train fold
+                tr_pred = slope * x_tr + intercept
+                tr_abs = np.sort(np.abs(y_tr - tr_pred))
+                q_idx = min(len(tr_abs) - 1, int(math.ceil(0.95 * (len(tr_abs) + 1))) - 1)
+                q_95 = float(max(12.0, tr_abs[max(0, q_idx)]))
+                p_val = float(np.clip(slope * float(s["fusion_cm"]) + intercept, 142.0, 198.0))
+            else:
+                p_val = float(s["fusion_cm"])
+                q_95 = 18.0
+            cal_preds.append(round(p_val, 2))
+            cal_intervals.append((round(p_val - q_95, 2), round(p_val + q_95, 2)))
+
+        gt_all = [float(s["gt_height_cm"]) for s in valid]
+
+        def _pack(pred_key: str, iv_key: Optional[str]) -> Dict[str, Any]:
+            pr = [float(s[pred_key]) for s in valid if s.get(pred_key) is not None]
+            gt = [float(s["gt_height_cm"]) for s in valid if s.get(pred_key) is not None]
+            ivs = [
+                (float(s[iv_key][0]), float(s[iv_key][1]))
+                if (iv_key and s.get(iv_key)) else (float(s[pred_key]) - 18.0, float(s[pred_key]) + 18.0)
+                for s in valid
+                if s.get(pred_key) is not None
+            ]
+            return cls._metrics_from_pairs(gt, pr, ivs)
+
+        return {
+            "count": len(valid),
+            "unique_persons": len(unique_pids),
+            "person_id_isolation_verified": True,
+            "oof_folds": k_folds,
+            "variants": {
+                "1_raw_mode_b_legacy": _pack("raw_legacy_cm", None),
+                "2_allometric_default": _pack("allometric_cm", "allometric_interval"),
+                "3_bodym_aligned": _pack("bodym_cm", "bodym_interval"),
+                "4_regularized_fusion": _pack("fusion_cm", "fusion_interval"),
+                "5_person_isolated_calibrated": cls._metrics_from_pairs(gt_all, cal_preds, cal_intervals),
+            },
+        }
