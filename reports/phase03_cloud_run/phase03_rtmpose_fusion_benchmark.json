@@ -1,0 +1,65 @@
+{
+  "direct_bbox_pose_model_used": true,
+  "num_boxes": 4,
+  "cpu_active_providers": [
+    "CPUExecutionProvider"
+  ],
+  "cuda_active_providers": [
+    "CUDAExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "cuda_ep_verified_active": true,
+  "cpu_mean_ms": 852.13,
+  "cpu_p95_ms": 875.89,
+  "cuda_mean_ms": 101.39,
+  "cuda_p50_ms": 101.34,
+  "cuda_p95_ms": 105.3,
+  "speedup_x": 8.4,
+  "cuda_vram_delta_mb": 2280.0,
+  "cpu_vs_cuda_mean_l2_px": 0.0,
+  "cpu_vs_cuda_max_l2_px": 0.0,
+  "wholebody_foot_visibility_rate": 1.0,
+  "wholebody_foot_max_l2_px": 0.0,
+  "resolution_and_multiperson_scaling": {
+    "single_person_640w": {
+      "resolution": [
+        640,
+        853
+      ],
+      "num_persons": 1,
+      "mean_ms": 26.59,
+      "p50_ms": 26.3,
+      "p95_ms": 28.36
+    },
+    "multi_person_640w": {
+      "resolution": [
+        640,
+        853
+      ],
+      "num_persons": 4,
+      "mean_ms": 100.89,
+      "p50_ms": 100.75,
+      "p95_ms": 102.39
+    },
+    "multi_person_960w": {
+      "resolution": [
+        960,
+        1280
+      ],
+      "num_persons": 4,
+      "mean_ms": 102.67,
+      "p50_ms": 102.39,
+      "p95_ms": 105.69
+    },
+    "multi_person_1280w": {
+      "resolution": [
+        1280,
+        1707
+      ],
+      "num_persons": 4,
+      "mean_ms": 98.51,
+      "p50_ms": 96.83,
+      "p95_ms": 105.83
+    }
+  }
+}

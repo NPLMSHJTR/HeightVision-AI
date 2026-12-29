@@ -1,0 +1,22 @@
+﻿image_id,person_id,actual_height_cm,pred_bodym_mode_b_cm,pred_default_mode_b_cm,interval_bodym_cm,measurement_mode,confidence_grade,suitable_for_actual_measurement,perspective_risk_level,foot_state,shoe_type,head_pose_class,hair_category,rejection_reason,latency_ms
+real_ud_01,ud_0_000,159.0,175.77,174.54,"[158.56, 192.97]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,moderate,together_standing,sneaker_flat,frontal,short_hair,,714.21
+real_ud_02,ud_1_001,157.0,,,,rejected,,,,bottom_border_cropped,sneaker_flat,frontal,short_hair,feet_cropped_at_bottom_border,604.81
+real_ud_03,ud_2_002,165.0,173.35,172.6,"[156.15, 190.56]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,moderate,apart_standing,high_heel,frontal,short_hair,,556.73
+real_ud_04,ud_3_003,152.0,177.11,176.33,"[159.9, 194.31]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,moderate,apart_standing,high_heel,frontal,short_hair,,572.35
+real_ud_05,ud_4_004,176.0,172.38,174.45,"[149.29, 195.47]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,apart_standing,sneaker_flat,frontal,short_hair,,637.13
+real_ud_06,ud_5_005,159.0,174.95,173.23,"[157.74, 192.15]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,moderate,apart_standing,sneaker_flat,frontal,short_hair,,501.98
+real_ud_07,ud_6_006,155.0,173.01,173.44,"[149.92, 196.1]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,apart_standing,high_heel,frontal,short_hair,,542.15
+real_ud_08,ud_7_007,161.0,172.46,173.73,"[149.37, 195.55]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,mid_stride,high_heel,frontal,short_hair,,572.86
+real_ud_09,ud_8_008,167.0,173.23,173.75,"[150.14, 196.32]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,together_standing,sneaker_flat,frontal,short_hair,,581.46
+real_ud_10,ud_9_009,165.0,174.93,173.61,"[154.2, 195.67]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,apart_standing,high_heel,frontal,short_hair,,770.85
+real_ud_11,ud_10_010,163.0,172.62,171.95,"[149.53, 195.7]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,apart_standing,sneaker_flat,frontal,short_hair,,768.35
+real_ud_12,ud_11_011,163.0,171.03,169.62,"[150.29, 191.77]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,together_standing,sneaker_flat,frontal,short_hair,,865.16
+real_ud_13,ud_12_012,165.0,173.14,172.0,"[155.93, 190.35]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,moderate,mid_stride,sneaker_flat,frontal,short_hair,,535.89
+real_ud_14,ud_13_013,155.0,173.02,173.04,"[149.93, 196.1]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,apart_standing,high_heel,frontal,short_hair,,758.01
+real_ud_15,ud_14_014,172.0,174.14,173.08,"[153.4, 194.88]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,together_standing,sneaker_flat,frontal,short_hair,,562.8
+real_ud_16,ud_15_015,168.0,174.08,173.01,"[153.34, 194.82]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,apart_standing,high_heel,frontal,short_hair,,549.86
+real_ud_17,ud_16_016,175.0,171.09,169.74,"[150.36, 191.83]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,apart_standing,sneaker_flat,frontal,short_hair,,580.41
+real_ud_18,ud_17_017,170.0,173.69,173.63,"[150.6, 196.78]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,apart_standing,high_heel,frontal,short_hair,,567.37
+real_ud_19,ud_18_018,190.0,174.88,173.82,"[154.14, 195.61]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,together_standing,high_heel,frontal,short_hair,,581.59
+real_ud_20,ud_19_019,176.0,172.95,171.65,"[152.22, 193.69]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,apart_standing,sneaker_flat,frontal,short_hair,,575.36
+real_ud_21,ud_20_020,172.0,172.75,172.7,"[149.66, 195.84]",ai_visual_estimation,LOW_CONFIDENCE_ESTIMATE,False,high,apart_standing,sneaker_flat,frontal,short_hair,,566.82

@@ -1,0 +1,311 @@
+{
+  "train": {
+    "n_subjects": 2018,
+    "gender_counts": {
+      "male": 1218,
+      "female": 800
+    },
+    "gender_balanced_height_mean_cm": 170.8019,
+    "height_cm": {
+      "n": 2018,
+      "mean": 172.15,
+      "std": 9.3266,
+      "median": 172.3985,
+      "p05": 156.8694,
+      "p95": 187.408
+    },
+    "shoulder_breadth_over_h": {
+      "n": 2018,
+      "mean": 0.208,
+      "std": 0.0105,
+      "median": 0.2078,
+      "p05": 0.1909,
+      "p95": 0.2258
+    },
+    "hip_width_est_over_h": {
+      "n": 2017,
+      "mean": 0.2121,
+      "std": 0.019,
+      "median": 0.2088,
+      "p05": 0.1897,
+      "p95": 0.2471
+    },
+    "shoulder_to_hip_width": {
+      "n": 2017,
+      "mean": 0.986,
+      "std": 0.0754,
+      "median": 0.9952,
+      "p05": 0.8502,
+      "p95": 1.0964
+    },
+    "leg_over_h": {
+      "n": 2018,
+      "mean": 0.4549,
+      "std": 0.0119,
+      "median": 0.455,
+      "p05": 0.4354,
+      "p95": 0.4744
+    },
+    "torso_over_h": {
+      "n": 2018,
+      "mean": 0.3772,
+      "std": 0.0131,
+      "median": 0.377,
+      "p05": 0.3565,
+      "p95": 0.3983
+    },
+    "arm_over_h": {
+      "n": 2018,
+      "mean": 0.2881,
+      "std": 0.0075,
+      "median": 0.2881,
+      "p05": 0.2761,
+      "p95": 0.3004
+    },
+    "allometric_ridge_model": {
+      "feature_names": [
+        "shoulder_breadth_over_h",
+        "shoulder_to_hip_width",
+        "leg_over_h",
+        "torso_over_h"
+      ],
+      "n_samples": 2018,
+      "intercept_cm": 172.15,
+      "feature_means": [
+        0.20804,
+        0.98587,
+        0.45493,
+        0.37718
+      ],
+      "feature_stds": [
+        0.01051,
+        0.07563,
+        0.01185,
+        0.01311
+      ],
+      "ridge_weights_cm_per_sd": [
+        -3.1763,
+        2.8953,
+        5.7327,
+        8.9627
+      ],
+      "l2_alpha": 50.0,
+      "train_mae_cm": 4.961,
+      "train_rmse_cm": 6.226,
+      "baseline_mean_only_mae_cm": 7.662,
+      "r2": 0.5544
+    },
+    "source": "Amazon BodyM AWS Open Data (CC BY-NC 4.0)",
+    "split": "train",
+    "urls": {
+      "measurements": "https://amazon-bodym.s3.us-west-2.amazonaws.com/train/measurements.csv",
+      "hwg_metadata": "https://amazon-bodym.s3.us-west-2.amazonaws.com/train/hwg_metadata.csv"
+    }
+  },
+  "testA": {
+    "n_subjects": 87,
+    "gender_counts": {
+      "female": 41,
+      "male": 46
+    },
+    "gender_balanced_height_mean_cm": 171.3968,
+    "height_cm": {
+      "n": 87,
+      "mean": 171.6984,
+      "std": 8.8516,
+      "median": 171.5435,
+      "p05": 157.1545,
+      "p95": 186.4804
+    },
+    "shoulder_breadth_over_h": {
+      "n": 87,
+      "mean": 0.207,
+      "std": 0.0099,
+      "median": 0.2079,
+      "p05": 0.1915,
+      "p95": 0.2219
+    },
+    "hip_width_est_over_h": {
+      "n": 87,
+      "mean": 0.2064,
+      "std": 0.0165,
+      "median": 0.2023,
+      "p05": 0.1868,
+      "p95": 0.2428
+    },
+    "shoulder_to_hip_width": {
+      "n": 87,
+      "mean": 1.0078,
+      "std": 0.0761,
+      "median": 1.0166,
+      "p05": 0.8743,
+      "p95": 1.1108
+    },
+    "leg_over_h": {
+      "n": 87,
+      "mean": 0.4567,
+      "std": 0.013,
+      "median": 0.4564,
+      "p05": 0.4361,
+      "p95": 0.4813
+    },
+    "torso_over_h": {
+      "n": 87,
+      "mean": 0.3737,
+      "std": 0.0121,
+      "median": 0.3718,
+      "p05": 0.3553,
+      "p95": 0.393
+    },
+    "arm_over_h": {
+      "n": 87,
+      "mean": 0.287,
+      "std": 0.0077,
+      "median": 0.2872,
+      "p05": 0.2753,
+      "p95": 0.2985
+    },
+    "allometric_ridge_model": {
+      "feature_names": [
+        "shoulder_breadth_over_h",
+        "shoulder_to_hip_width",
+        "leg_over_h",
+        "torso_over_h"
+      ],
+      "n_samples": 87,
+      "intercept_cm": 171.6984,
+      "feature_means": [
+        0.20702,
+        1.00784,
+        0.4567,
+        0.3737
+      ],
+      "feature_stds": [
+        0.00992,
+        0.07607,
+        0.01305,
+        0.01209
+      ],
+      "ridge_weights_cm_per_sd": [
+        -0.699,
+        1.4236,
+        2.3983,
+        2.9398
+      ],
+      "l2_alpha": 50.0,
+      "train_mae_cm": 5.649,
+      "train_rmse_cm": 7.307,
+      "baseline_mean_only_mae_cm": 6.842,
+      "r2": 0.3186
+    },
+    "source": "Amazon BodyM AWS Open Data (CC BY-NC 4.0)",
+    "split": "testA",
+    "urls": {
+      "measurements": "https://amazon-bodym.s3.us-west-2.amazonaws.com/testA/measurements.csv",
+      "hwg_metadata": "https://amazon-bodym.s3.us-west-2.amazonaws.com/testA/hwg_metadata.csv"
+    }
+  },
+  "testB": {
+    "n_subjects": 400,
+    "gender_counts": {
+      "male": 157,
+      "female": 243
+    },
+    "gender_balanced_height_mean_cm": 170.2235,
+    "height_cm": {
+      "n": 400,
+      "mean": 168.8754,
+      "std": 8.8176,
+      "median": 168.5809,
+      "p05": 154.5158,
+      "p95": 183.8292
+    },
+    "shoulder_breadth_over_h": {
+      "n": 400,
+      "mean": 0.2061,
+      "std": 0.012,
+      "median": 0.2054,
+      "p05": 0.1877,
+      "p95": 0.2257
+    },
+    "hip_width_est_over_h": {
+      "n": 400,
+      "mean": 0.2162,
+      "std": 0.0231,
+      "median": 0.2119,
+      "p05": 0.188,
+      "p95": 0.2653
+    },
+    "shoulder_to_hip_width": {
+      "n": 400,
+      "mean": 0.9601,
+      "std": 0.0812,
+      "median": 0.9563,
+      "p05": 0.8346,
+      "p95": 1.0858
+    },
+    "leg_over_h": {
+      "n": 400,
+      "mean": 0.4552,
+      "std": 0.0118,
+      "median": 0.4549,
+      "p05": 0.4374,
+      "p95": 0.4755
+    },
+    "torso_over_h": {
+      "n": 400,
+      "mean": 0.3736,
+      "std": 0.0138,
+      "median": 0.3729,
+      "p05": 0.3527,
+      "p95": 0.3961
+    },
+    "arm_over_h": {
+      "n": 400,
+      "mean": 0.2878,
+      "std": 0.0077,
+      "median": 0.2879,
+      "p05": 0.2761,
+      "p95": 0.3005
+    },
+    "allometric_ridge_model": {
+      "feature_names": [
+        "shoulder_breadth_over_h",
+        "shoulder_to_hip_width",
+        "leg_over_h",
+        "torso_over_h"
+      ],
+      "n_samples": 400,
+      "intercept_cm": 168.8754,
+      "feature_means": [
+        0.20607,
+        0.96005,
+        0.45515,
+        0.37355
+      ],
+      "feature_stds": [
+        0.01196,
+        0.08122,
+        0.01182,
+        0.01379
+      ],
+      "ridge_weights_cm_per_sd": [
+        -1.0629,
+        2.502,
+        4.0952,
+        5.9945
+      ],
+      "l2_alpha": 50.0,
+      "train_mae_cm": 4.983,
+      "train_rmse_cm": 6.356,
+      "baseline_mean_only_mae_cm": 7.288,
+      "r2": 0.4803
+    },
+    "source": "Amazon BodyM AWS Open Data (CC BY-NC 4.0)",
+    "split": "testB",
+    "urls": {
+      "measurements": "https://amazon-bodym.s3.us-west-2.amazonaws.com/testB/measurements.csv",
+      "hwg_metadata": "https://amazon-bodym.s3.us-west-2.amazonaws.com/testB/hwg_metadata.csv"
+    }
+  }
+}

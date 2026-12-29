@@ -1,26 +1,35 @@
-# HeightVision AI — macOS 兼容性说明 (Phase 02)
+# HeightVision AI — macOS 兼容性与部署指南 (Phase 03)
 
-## 1. 硬件加速支持矩阵
+## 1. 硬件档位与加速支持矩阵
 
-| macOS 架构 | PyTorch 加速设备 | ONNX Runtime Provider | 推荐模型配置 |
-|---|---|---|---|
-| **Apple Silicon (M1 / M2 / M3 / M4)** | `mps` (Metal Performance Shaders) 或 `cpu` | `CoreMLExecutionProvider` / `CPUExecutionProvider` | `YOLO11n/m` + `YOLO11n-seg` + `ViTPose-base` (`mps`/`cpu`) + `Depth Anything V2 Small` |
-| **Intel x86_64 Mac** | `cpu` | `CPUExecutionProvider` | `YOLO11n` + `YOLO11n-seg` + `YOLO11n-pose` (或委托授权云端 GPU) |
+| macOS 架构 | 对应配置档位 | PyTorch 加速设备 | ONNX Runtime Provider | 推荐启用模块 |
+|---|---|---|---|---|
+| **Apple Silicon Pro/Max (≥ 16 GB 统一内存)** | 推荐档位（本地加速） | `mps` (Metal Performance Shaders) | `CoreMLExecutionProvider` / `CPUExecutionProvider` | `YOLO11m` + `SAM 2 Tiny` + `ViTPose-base` + `Depth Anything V2 Small` + 全部 Phase 03 几何/融合引擎 |
+| **Apple Silicon 基础款 (M1/M2/M3/M4, 8 GB 内存)** | 最低/轻量档位 | `mps` / `cpu` | `CPUExecutionProvider` | `YOLO11n` + `YOLO11n-seg` + `YOLO11n-pose` + 全量 52 项单元测试与几何标定；大融合建议用 Colab T4 |
+| **Intel x86_64 Mac** | 最低档位（纯 CPU） | `cpu` | `CPUExecutionProvider` | 纯 CPU 几何标定与轻量检测；全量视觉大模型建议在 Google Colab / Kaggle 免费 GPU 运行 |
 
-## 2. 跨平台代码兼容性核查要点
-1. **无 Windows 硬编码路径**：`heightvision_core/` 内部全部使用 `pathlib.Path` 跨平台路径拼接；PDF 字体加载（`pdf_report.py`）在找不到中文字体时自动回退至 DejaVuSans / 默认字体（macOS 可选 `/System/Library/Fonts/PingFang.ttc`）。
-2. **CUDA 不可用时的安全降级**：
-   - `IntelligentGPUScheduler` 在 `cuda_available=False` 时自动进入 `local_cpu_fallback`（离线安全运行），绝不因缺失 NVIDIA 驱动崩溃。
-   - `RTMPose` 通过 `check_onnxruntime_cuda_ep()` 严格检测 `CUDAExecutionProvider`，在 macOS 上如实上报 `CPUExecutionProvider` / `CoreMLExecutionProvider`。
+---
+
+## 2. Phase 03 跨平台兼容性核查要点
+1. **零平台硬编码路径**：`heightvision_core/` 全部模块（含 Phase 03 新增的 `foot_engine.py`、`head_engine.py`、`landmark_fusion.py`、`real_world_geometry.py`、`mode_b_estimator.py`、`scheduler.py`、`real_photo_dataset.py`）均使用 `pathlib.Path` 跨平台路径拼接；PDF 报告自动兼容 macOS `/System/Library/Fonts/PingFang.ttc` 与通用 DejaVu 回退字体。
+2. **无 CUDA 环境的诚实上报与安全回退**：
+   - `UnifiedInferenceScheduler` 在 `cuda_available=False` 时自动落入 `CPU_FALLBACK`（或显式启用 Apple Silicon `mps`），不会因缺失 NVIDIA CUDA 崩溃。
+   - `check_onnxruntime_cuda_ep()` 与 `inspect_rtmlib_active_providers()` 在 macOS 上严格上报 `CPUExecutionProvider` / `CoreMLExecutionProvider`，绝不伪装成 CUDA GPU。
 3. **Apple Silicon MPS 注意事项**：
-   - 若使用 `device="mps"`，建议设置环境变量 `PYTORCH_ENABLE_MPS_FALLBACK=1`，确保部分 PyTorch 稀疏/插值算子（如 `bicubic` 深度图上采样）平滑回退至 CPU 而非报错。
-   - OpenCV 相机标定、Criminisi 单视图测量、`cv2.solvePnP`、多视角 DLT 三角测量与 `HeightEvaluationEngine` 均为纯 NumPy / OpenCV CPU 数值计算，在 macOS 与 Windows/Linux 上结果完全一致。
+   - 建议设置 `PYTORCH_ENABLE_MPS_FALLBACK=1`，让尚未支持 MPS 的少量插值/双三次上采样算子平滑回退到 CPU。
+   - `RealWorldGeometryEngine`（OpenCV ArUco/棋盘格/solvePnP/IPPE/Criminisi）、`AllometricModeBEstimator`、`FootLocalizationEngine`、`HeadTopLocalizationEngine` 与 `HeightEvaluationEngine` 均为纯 NumPy / OpenCV 数值计算，macOS 与 Windows / Linux 数值结果严格一致。
 
-## 3. macOS 推荐安装命令
+---
+
+## 3. macOS 快速安装与 52 项测试命令
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
+
+# 1. 安装核心依赖并运行 Phase 01–03 全部 52 项测试（Python 3.11 / 3.12）
 pip install -r requirements.txt
-# Apple Silicon 启用 PyTorch + 核心视觉模型：
+python -B -m pytest -v -p no:cacheprovider heightvision_core/tests/
+
+# 2. 按需安装 PyTorch 与视觉模型依赖（Apple Silicon 自动带 MPS）
 pip install torch torchvision ultralytics transformers onnxruntime gradio reportlab
-PYTORCH_ENABLE_MPS_FALLBACK=1 pytest -v heightvision_core/tests/
+PYTORCH_ENABLE_MPS_FALLBACK=1 python -B -m pytest -v -p no:cacheprovider heightvision_core/tests/
 ```
