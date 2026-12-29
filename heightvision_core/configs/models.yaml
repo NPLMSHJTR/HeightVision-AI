@@ -1,6 +1,6 @@
-# HeightVision AI — Phase 04 Model Registry, Hardware Profiles, Multi-View & Reliability Config
-version: "0.4.0"
-phase: "phase_04"
+# HeightVision AI — Phase 05 Model Registry, Hardware Profiles, Multi-View, Calibration & Desktop Lab Config
+version: "0.5.0"
+phase: "phase_05"
 
 # Game-style hardware tier runtime profiles aligned with UnifiedInferenceScheduler
 runtime_profiles:
@@ -91,6 +91,8 @@ multiview_mode_c:
   solver: "pure_numpy_dlt_plus_huber_lm_bundle_adjustment"
   require_verified_absolute_scale: true
   reject_unscaled_sfm: true
+  reject_unsynced_two_view_blind_spot: true
+  max_pose_ratio_discrepancy: 0.12
   max_reproj_px: 6.0
   max_sampson_px: 10.0
   max_sync_skew_ms: 80.0
@@ -105,7 +107,12 @@ reliability_engine:
 desktop_api:
   facade: "HeightVisionDesktopAPI"
   api_version: "0.4.0-experimental"
+  release_version: "0.5.0-experimental"
+  ui_design_system: "Apple Aurora White + Bento Grid + Fluid Glass"
+  ui_pages: 10
+  ui_badges: ["VERIFIED MEASUREMENT", "CALIBRATED MEASUREMENT", "AI ESTIMATE", "LOW CONFIDENCE", "REJECTED"]
   verified_local_rtx4060_zero_leak_mb: 0.0
+  verified_local_rtx4060_batch100_ips: 441.42
   verified_colab_t4_zero_leak_mb: 0.0
 
 models:

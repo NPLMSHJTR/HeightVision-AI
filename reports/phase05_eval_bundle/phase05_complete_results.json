@@ -1,0 +1,1665 @@
+{
+  "evaluation_protocol": "Phase05_Five_Domain_Isolated_v1",
+  "cross_domain_mae_pooled": false,
+  "cross_domain_policy": "五大评测域严格独立统计，严禁混合计算跨域总 MAE/RMSE；严禁删除高误差样本或隐藏拒识率；Domain 2 在采集真实身高尺真值前保持 n=0 (WAITING_FOR_REAL_DATA)。",
+  "provenance": {
+    "evaluated_at_utc": "2026-12-29T09:41:19.013054+00:00",
+    "dataset_version": "hv_phase05_v0.5.0",
+    "git_commit": "9f05e62",
+    "git_branch": "phase05-real-world-validation",
+    "model_weights_sha256": {},
+    "runtime_environment": {
+      "os": "Windows",
+      "os_release": "11",
+      "python_version": "3.12.7",
+      "numpy_version": "2.5.4",
+      "pytorch_version": null,
+      "cuda_available": false,
+      "gpu_name": null,
+      "opencv_version": "5.0.0",
+      "onnxruntime_version": null,
+      "onnxruntime_providers": []
+    }
+  },
+  "domains": {
+    "Domain_1_Synthetic_3D": {
+      "domain": "Domain_1_Synthetic_3D",
+      "status": "EVALUATED",
+      "total_samples": 23,
+      "measured_count": 17,
+      "rejected_count": 6,
+      "success_rate": 0.7391,
+      "rejection_rate": 0.2609,
+      "mae_cm": 2.218,
+      "rmse_cm": 3.073,
+      "median_ae_cm": 1.77,
+      "p90_error_cm": 3.742,
+      "p95_error_cm": 5.35,
+      "mean_bias_cm": -2.146,
+      "interval_95_coverage_rate": 0.9412,
+      "mean_interval_width_cm": 10.44,
+      "median_interval_width_cm": 8.01,
+      "rejection_reasons": {
+        "feet_cropped_at_bottom_border": 2,
+        "head_cropped_at_top_border;feet_cropped_at_bottom_border": 1,
+        "floating_feet_or_non_floor_contact_contradiction": 1,
+        "below_knee_occlusion_ground_contact_invisible": 1,
+        "non_standing_posture(sitting)": 1
+      },
+      "bootstrap_ci95": {
+        "n": 17,
+        "n_bootstrap": 500,
+        "sufficient_for_ci": true,
+        "mae_ci95_cm": [
+          1.357,
+          3.269
+        ],
+        "rmse_ci95_cm": [
+          1.628,
+          4.53
+        ],
+        "bias_ci95_cm": [
+          -3.248,
+          -1.248
+        ]
+      },
+      "selective_risk_curve": {
+        "measured_n": 17,
+        "aurc_mae_cm": 2.238,
+        "full_coverage_mae_cm": 2.218,
+        "risk_reduction_at_60pct_cm": 0.189,
+        "points": [
+          {
+            "target_coverage": 0.2,
+            "actual_coverage": 0.2353,
+            "samples_retained": 4,
+            "confidence_threshold": 0.22,
+            "selective_mae_cm": 2.42,
+            "selective_rmse_cm": 2.679
+          },
+          {
+            "target_coverage": 0.4,
+            "actual_coverage": 0.4118,
+            "samples_retained": 7,
+            "confidence_threshold": 0.22,
+            "selective_mae_cm": 2.17,
+            "selective_rmse_cm": 2.439
+          },
+          {
+            "target_coverage": 0.6,
+            "actual_coverage": 0.6471,
+            "samples_retained": 11,
+            "confidence_threshold": 0.22,
+            "selective_mae_cm": 2.029,
+            "selective_rmse_cm": 2.325
+          },
+          {
+            "target_coverage": 0.8,
+            "actual_coverage": 0.8235,
+            "samples_retained": 14,
+            "confidence_threshold": 0.22,
+            "selective_mae_cm": 2.57,
+            "selective_rmse_cm": 3.373
+          },
+          {
+            "target_coverage": 1.0,
+            "actual_coverage": 1.0,
+            "samples_retained": 17,
+            "confidence_threshold": 0.22,
+            "selective_mae_cm": 2.218,
+            "selective_rmse_cm": 3.073
+          }
+        ]
+      },
+      "by_difficult_scenario": {
+        "t01_frontal_standing_ruler": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 1.8,
+          "rmse_cm": 1.8,
+          "median_ae_cm": 1.8,
+          "p90_error_cm": 1.8,
+          "p95_error_cm": 1.8,
+          "max_error_cm": 1.8,
+          "mean_signed_bias_cm": -1.8,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 6.0,
+          "median_interval_width_cm": 6.0,
+          "max_interval_width_cm": 6.0,
+          "anomalous_wide_interval_count": 0
+        },
+        "t02_side_standing_ruler": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 4.3,
+          "rmse_cm": 4.3,
+          "median_ae_cm": 4.3,
+          "p90_error_cm": 4.3,
+          "p95_error_cm": 4.3,
+          "max_error_cm": 4.3,
+          "mean_signed_bias_cm": -4.3,
+          "interval_coverage_rate": 0.0,
+          "mean_interval_width_cm": 7.67,
+          "median_interval_width_cm": 7.67,
+          "max_interval_width_cm": 7.67,
+          "anomalous_wide_interval_count": 0
+        },
+        "t03_oblique_standing_a4": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 2.32,
+          "rmse_cm": 2.32,
+          "median_ae_cm": 2.32,
+          "p90_error_cm": 2.32,
+          "p95_error_cm": 2.32,
+          "max_error_cm": 2.32,
+          "mean_signed_bias_cm": -2.32,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 13.55,
+          "median_interval_width_cm": 13.55,
+          "max_interval_width_cm": 13.55,
+          "anomalous_wide_interval_count": 0
+        },
+        "t04_far_distance_ruler": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 1.26,
+          "rmse_cm": 1.26,
+          "median_ae_cm": 1.26,
+          "p90_error_cm": 1.26,
+          "p95_error_cm": 1.26,
+          "max_error_cm": 1.26,
+          "mean_signed_bias_cm": -1.26,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 8.01,
+          "median_interval_width_cm": 8.01,
+          "max_interval_width_cm": 8.01,
+          "anomalous_wide_interval_count": 0
+        },
+        "t05_near_distance_ruler": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "feet_cropped_at_bottom_border": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "t06_multiperson_diff_depth": {
+          "total_labeled_samples": 2,
+          "count": 2,
+          "measured_count": 2,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 0.405,
+          "rmse_cm": 0.407,
+          "median_ae_cm": 0.405,
+          "p90_error_cm": 0.433,
+          "p95_error_cm": 0.436,
+          "max_error_cm": 0.44,
+          "mean_signed_bias_cm": 0.035,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 13.54,
+          "median_interval_width_cm": 13.54,
+          "max_interval_width_cm": 14.03,
+          "anomalous_wide_interval_count": 0
+        },
+        "t07_partial_occlusion": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "below_knee_occlusion_ground_contact_invisible": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "t08_true_head_cropped_y0": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "head_cropped_at_top_border;feet_cropped_at_bottom_border": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "t09_true_feet_cropped_bottom": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "feet_cropped_at_bottom_border": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "t10_complex_background": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 3.17,
+          "rmse_cm": 3.17,
+          "median_ae_cm": 3.17,
+          "p90_error_cm": 3.17,
+          "p95_error_cm": 3.17,
+          "max_error_cm": 3.17,
+          "mean_signed_bias_cm": -3.17,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 8.35,
+          "median_interval_width_cm": 8.35,
+          "max_interval_width_cm": 8.35,
+          "anomalous_wide_interval_count": 0
+        },
+        "t11_low_light": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 1.77,
+          "rmse_cm": 1.77,
+          "median_ae_cm": 1.77,
+          "p90_error_cm": 1.77,
+          "p95_error_cm": 1.77,
+          "max_error_cm": 1.77,
+          "mean_signed_bias_cm": -1.77,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 5.91,
+          "median_interval_width_cm": 5.91,
+          "max_interval_width_cm": 5.91,
+          "anomalous_wide_interval_count": 0
+        },
+        "t12_motion_blur_only": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 3.37,
+          "rmse_cm": 3.37,
+          "median_ae_cm": 3.37,
+          "p90_error_cm": 3.37,
+          "p95_error_cm": 3.37,
+          "max_error_cm": 3.37,
+          "mean_signed_bias_cm": -3.37,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 7.56,
+          "median_interval_width_cm": 7.56,
+          "max_interval_width_cm": 7.56,
+          "anomalous_wide_interval_count": 0
+        },
+        "t13a_pitch_only_11deg": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 1.82,
+          "rmse_cm": 1.82,
+          "median_ae_cm": 1.82,
+          "p90_error_cm": 1.82,
+          "p95_error_cm": 1.82,
+          "max_error_cm": 1.82,
+          "mean_signed_bias_cm": -1.82,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 6.37,
+          "median_interval_width_cm": 6.37,
+          "max_interval_width_cm": 6.37,
+          "anomalous_wide_interval_count": 0
+        },
+        "t13b_roll_only_6deg": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 2.37,
+          "rmse_cm": 2.37,
+          "median_ae_cm": 2.37,
+          "p90_error_cm": 2.37,
+          "p95_error_cm": 2.37,
+          "max_error_cm": 2.37,
+          "mean_signed_bias_cm": -2.37,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 7.34,
+          "median_interval_width_cm": 7.34,
+          "max_interval_width_cm": 7.34,
+          "anomalous_wide_interval_count": 0
+        },
+        "t13c_pitch_11deg_roll_4deg": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 1.74,
+          "rmse_cm": 1.74,
+          "median_ae_cm": 1.74,
+          "p90_error_cm": 1.74,
+          "p95_error_cm": 1.74,
+          "max_error_cm": 1.74,
+          "mean_signed_bias_cm": -1.74,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 6.39,
+          "median_interval_width_cm": 6.39,
+          "max_interval_width_cm": 6.39,
+          "anomalous_wide_interval_count": 0
+        },
+        "t14_ref_checkerboard": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 1.44,
+          "rmse_cm": 1.44,
+          "median_ae_cm": 1.44,
+          "p90_error_cm": 1.44,
+          "p95_error_cm": 1.44,
+          "max_error_cm": 1.44,
+          "mean_signed_bias_cm": -1.44,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 12.58,
+          "median_interval_width_cm": 12.58,
+          "max_interval_width_cm": 12.58,
+          "anomalous_wide_interval_count": 0
+        },
+        "t14_ref_doorframe": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 0.9,
+          "rmse_cm": 0.9,
+          "median_ae_cm": 0.9,
+          "p90_error_cm": 0.9,
+          "p95_error_cm": 0.9,
+          "max_error_cm": 0.9,
+          "mean_signed_bias_cm": -0.9,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 10.23,
+          "median_interval_width_cm": 10.23,
+          "max_interval_width_cm": 10.23,
+          "anomalous_wide_interval_count": 0
+        },
+        "t15_suspended_a4_unknown_elev": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 9.55,
+          "rmse_cm": 9.55,
+          "median_ae_cm": 9.55,
+          "p90_error_cm": 9.55,
+          "p95_error_cm": 9.55,
+          "max_error_cm": 9.55,
+          "mean_signed_bias_cm": -9.55,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 30.5,
+          "median_interval_width_cm": 30.5,
+          "max_interval_width_cm": 30.5,
+          "anomalous_wide_interval_count": 1
+        },
+        "t16_diff_depth_ground": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 0.17,
+          "rmse_cm": 0.17,
+          "median_ae_cm": 0.17,
+          "p90_error_cm": 0.17,
+          "p95_error_cm": 0.17,
+          "max_error_cm": 0.17,
+          "mean_signed_bias_cm": 0.17,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 14.14,
+          "median_interval_width_cm": 14.14,
+          "max_interval_width_cm": 14.14,
+          "anomalous_wide_interval_count": 0
+        },
+        "t17_floating_feet_intact_head": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "floating_feet_or_non_floor_contact_contradiction": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "t_groupB_edge_cropped_person": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 0.92,
+          "rmse_cm": 0.92,
+          "median_ae_cm": 0.92,
+          "p90_error_cm": 0.92,
+          "p95_error_cm": 0.92,
+          "max_error_cm": 0.92,
+          "mean_signed_bias_cm": -0.92,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 5.81,
+          "median_interval_width_cm": 5.81,
+          "max_interval_width_cm": 5.81,
+          "anomalous_wide_interval_count": 0
+        },
+        "t_groupE_non_standing_posture": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "non_standing_posture(sitting)": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        }
+      },
+      "integrity_audit": {
+        "total_records": 23,
+        "unique_image_person_pairs": 23,
+        "duplicate_records": [],
+        "has_duplicates": false,
+        "cross_split_person_leakage": {},
+        "has_person_leakage": false,
+        "splits_present": [
+          "test"
+        ],
+        "domains_present": [
+          "calibrated_3d_pinhole_projection"
+        ]
+      }
+    },
+    "Domain_2_Real_World_Mode_A": {
+      "domain": "Domain_2_Real_World_Mode_A",
+      "status": "WAITING_FOR_REAL_DATA",
+      "total_samples": 0,
+      "measured_count": 0,
+      "rejected_count": 0,
+      "success_rate": null,
+      "rejection_rate": null,
+      "mae_cm": null,
+      "rmse_cm": null,
+      "median_ae_cm": null,
+      "p90_error_cm": null,
+      "p95_error_cm": null,
+      "mean_bias_cm": null,
+      "interval_95_coverage_rate": null,
+      "mean_interval_width_cm": null,
+      "rejection_reasons": {},
+      "bootstrap_ci95": {
+        "n": 0,
+        "sufficient_for_ci": false,
+        "mae_ci95_cm": null,
+        "rmse_ci95_cm": null,
+        "bias_ci95_cm": null
+      },
+      "selective_risk_curve": {
+        "measured_n": 0,
+        "aurc_mae_cm": null,
+        "points": []
+      },
+      "by_difficult_scenario": {},
+      "integrity_audit": {
+        "total_records": 0,
+        "unique_image_person_pairs": 0,
+        "duplicate_records": [],
+        "has_duplicates": false,
+        "cross_split_person_leakage": {},
+        "has_person_leakage": false,
+        "splits_present": [],
+        "domains_present": []
+      }
+    },
+    "Domain_3_Real_World_Mode_B": {
+      "domain": "Domain_3_Real_World_Mode_B",
+      "status": "EVALUATED",
+      "total_samples": 21,
+      "measured_count": 19,
+      "rejected_count": 2,
+      "success_rate": 0.9048,
+      "rejection_rate": 0.0952,
+      "mae_cm": 6.866,
+      "rmse_cm": 9.284,
+      "median_ae_cm": 5.01,
+      "p90_error_cm": 14.554,
+      "p95_error_cm": 17.924,
+      "mean_bias_cm": -0.012,
+      "interval_95_coverage_rate": 0.9474,
+      "mean_interval_width_cm": 39.94,
+      "median_interval_width_cm": 41.96,
+      "rejection_reasons": {
+        "feet_cropped_at_bottom_border": 1,
+        "head_cropped_at_top_border": 1
+      },
+      "bootstrap_ci95": {
+        "n": 19,
+        "n_bootstrap": 500,
+        "sufficient_for_ci": true,
+        "mae_ci95_cm": [
+          4.215,
+          10.019
+        ],
+        "rmse_ci95_cm": [
+          5.761,
+          12.607
+        ],
+        "bias_ci95_cm": [
+          -4.17,
+          4.252
+        ]
+      },
+      "selective_risk_curve": {
+        "measured_n": 19,
+        "aurc_mae_cm": 7.419,
+        "full_coverage_mae_cm": 6.866,
+        "risk_reduction_at_60pct_cm": 0.615,
+        "points": [
+          {
+            "target_coverage": 0.2,
+            "actual_coverage": 0.2105,
+            "samples_retained": 4,
+            "confidence_threshold": 0.45,
+            "selective_mae_cm": 9.205,
+            "selective_rmse_cm": 10.878
+          },
+          {
+            "target_coverage": 0.4,
+            "actual_coverage": 0.4211,
+            "samples_retained": 8,
+            "confidence_threshold": 0.45,
+            "selective_mae_cm": 8.416,
+            "selective_rmse_cm": 9.839
+          },
+          {
+            "target_coverage": 0.6,
+            "actual_coverage": 0.6316,
+            "samples_retained": 12,
+            "confidence_threshold": 0.45,
+            "selective_mae_cm": 6.251,
+            "selective_rmse_cm": 8.137
+          },
+          {
+            "target_coverage": 0.8,
+            "actual_coverage": 0.8421,
+            "samples_retained": 16,
+            "confidence_threshold": 0.45,
+            "selective_mae_cm": 5.761,
+            "selective_rmse_cm": 7.663
+          },
+          {
+            "target_coverage": 1.0,
+            "actual_coverage": 1.0,
+            "samples_retained": 19,
+            "confidence_threshold": 0.45,
+            "selective_mae_cm": 6.866,
+            "selective_rmse_cm": 9.284
+          }
+        ]
+      },
+      "by_difficult_scenario": {
+        "real_photo_mode_b": {
+          "total_labeled_samples": 21,
+          "count": 19,
+          "measured_count": 19,
+          "rejected_with_gt_count": 2,
+          "success_measurement_rate": 0.9048,
+          "rejection_rate": 0.0952,
+          "rejection_reasons": {
+            "feet_cropped_at_bottom_border": 1,
+            "head_cropped_at_top_border": 1
+          },
+          "mae_cm": 6.866,
+          "rmse_cm": 9.284,
+          "median_ae_cm": 5.01,
+          "p90_error_cm": 14.554,
+          "p95_error_cm": 17.924,
+          "max_error_cm": 23.99,
+          "mean_signed_bias_cm": -0.012,
+          "interval_coverage_rate": 0.9474,
+          "mean_interval_width_cm": 39.94,
+          "median_interval_width_cm": 41.96,
+          "max_interval_width_cm": 44.96,
+          "anomalous_wide_interval_count": 15
+        }
+      },
+      "integrity_audit": {
+        "total_records": 21,
+        "unique_image_person_pairs": 21,
+        "duplicate_records": [],
+        "has_duplicates": false,
+        "cross_split_person_leakage": {},
+        "has_person_leakage": false,
+        "splits_present": [
+          "test"
+        ],
+        "domains_present": [
+          "real_photo"
+        ]
+      }
+    },
+    "Domain_4_Multi_View_Mode_C": {
+      "domain": "Domain_4_Multi_View_Mode_C",
+      "status": "EVALUATED",
+      "total_samples": 10,
+      "measured_count": 6,
+      "rejected_count": 4,
+      "success_rate": 0.6,
+      "rejection_rate": 0.4,
+      "mae_cm": 0.092,
+      "rmse_cm": 0.148,
+      "median_ae_cm": 0.04,
+      "p90_error_cm": 0.235,
+      "p95_error_cm": 0.283,
+      "mean_bias_cm": 0.092,
+      "interval_95_coverage_rate": 1.0,
+      "mean_interval_width_cm": 3.45,
+      "median_interval_width_cm": 3.57,
+      "rejection_reasons": {
+        "missing_absolute_metric_scale_sfm_rejected": 1,
+        "two_view_unsynced_epipolar_plane_blind_spot": 1,
+        "multiview_sync_motion_or_calibration_residual_excessive": 1,
+        "multiview_dynamic_pose_change_detected": 1
+      },
+      "bootstrap_ci95": {
+        "n": 6,
+        "n_bootstrap": 500,
+        "sufficient_for_ci": true,
+        "mae_ci95_cm": [
+          0.013,
+          0.198
+        ],
+        "rmse_ci95_cm": [
+          0.024,
+          0.241
+        ],
+        "bias_ci95_cm": [
+          0.013,
+          0.198
+        ]
+      },
+      "selective_risk_curve": {
+        "measured_n": 6,
+        "aurc_mae_cm": 0.033,
+        "full_coverage_mae_cm": 0.092,
+        "risk_reduction_at_60pct_cm": 0.045,
+        "points": [
+          {
+            "target_coverage": 0.2,
+            "actual_coverage": 0.3333,
+            "samples_retained": 2,
+            "confidence_threshold": 0.96,
+            "selective_mae_cm": 0.0,
+            "selective_rmse_cm": 0.0
+          },
+          {
+            "target_coverage": 0.4,
+            "actual_coverage": 0.5,
+            "samples_retained": 3,
+            "confidence_threshold": 0.9437,
+            "selective_mae_cm": 0.017,
+            "selective_rmse_cm": 0.029
+          },
+          {
+            "target_coverage": 0.6,
+            "actual_coverage": 0.6667,
+            "samples_retained": 4,
+            "confidence_threshold": 0.9336,
+            "selective_mae_cm": 0.047,
+            "selective_rmse_cm": 0.074
+          },
+          {
+            "target_coverage": 0.8,
+            "actual_coverage": 0.8333,
+            "samples_retained": 5,
+            "confidence_threshold": 0.9308,
+            "selective_mae_cm": 0.044,
+            "selective_rmse_cm": 0.068
+          },
+          {
+            "target_coverage": 1.0,
+            "actual_coverage": 1.0,
+            "samples_retained": 6,
+            "confidence_threshold": 0.9275,
+            "selective_mae_cm": 0.092,
+            "selective_rmse_cm": 0.148
+          }
+        ]
+      },
+      "by_difficult_scenario": {
+        "calibrated_synced_2view": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 0.05,
+          "rmse_cm": 0.05,
+          "median_ae_cm": 0.05,
+          "p90_error_cm": 0.05,
+          "p95_error_cm": 0.05,
+          "max_error_cm": 0.05,
+          "mean_signed_bias_cm": 0.05,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 3.42,
+          "median_interval_width_cm": 3.42,
+          "max_interval_width_cm": 3.42,
+          "anomalous_wide_interval_count": 0
+        },
+        "calibrated_synced_3view": {
+          "total_labeled_samples": 4,
+          "count": 4,
+          "measured_count": 4,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 0.125,
+          "rmse_cm": 0.18,
+          "median_ae_cm": 0.085,
+          "p90_error_cm": 0.273,
+          "p95_error_cm": 0.302,
+          "max_error_cm": 0.33,
+          "mean_signed_bias_cm": 0.125,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 3.59,
+          "median_interval_width_cm": 3.76,
+          "max_interval_width_cm": 3.89,
+          "anomalous_wide_interval_count": 0
+        },
+        "dynamic_pose_change": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "multiview_dynamic_pose_change_detected": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "outlier_view_auto_dropped": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 0.0,
+          "rmse_cm": 0.0,
+          "median_ae_cm": 0.0,
+          "p90_error_cm": 0.0,
+          "p95_error_cm": 0.0,
+          "max_error_cm": 0.0,
+          "mean_signed_bias_cm": 0.0,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 2.94,
+          "median_interval_width_cm": 2.94,
+          "max_interval_width_cm": 2.94,
+          "anomalous_wide_interval_count": 0
+        },
+        "tri_view_async_motion": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "multiview_sync_motion_or_calibration_residual_excessive": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "two_view_unsynced_epipolar": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "two_view_unsynced_epipolar_plane_blind_spot": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "unscaled_sfm_rejected": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "missing_absolute_metric_scale_sfm_rejected": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        }
+      },
+      "integrity_audit": {
+        "total_records": 10,
+        "unique_image_person_pairs": 10,
+        "duplicate_records": [],
+        "has_duplicates": false,
+        "cross_split_person_leakage": {},
+        "has_person_leakage": false,
+        "splits_present": [
+          "test"
+        ],
+        "domains_present": [
+          "multiview_3d"
+        ]
+      }
+    },
+    "Domain_5_Occlusion_and_Difficult_Poses": {
+      "domain": "Domain_5_Occlusion_and_Difficult_Poses",
+      "status": "EVALUATED",
+      "total_samples": 6,
+      "measured_count": 1,
+      "rejected_count": 5,
+      "success_rate": 0.1667,
+      "rejection_rate": 0.8333,
+      "mae_cm": 0.92,
+      "rmse_cm": 0.92,
+      "median_ae_cm": 0.92,
+      "p90_error_cm": 0.92,
+      "p95_error_cm": 0.92,
+      "mean_bias_cm": -0.92,
+      "interval_95_coverage_rate": 1.0,
+      "mean_interval_width_cm": 5.81,
+      "median_interval_width_cm": 5.81,
+      "rejection_reasons": {
+        "head_cropped_at_top_border;feet_cropped_at_bottom_border": 1,
+        "feet_cropped_at_bottom_border": 1,
+        "floating_feet_or_non_floor_contact_contradiction": 1,
+        "below_knee_occlusion_ground_contact_invisible": 1,
+        "non_standing_posture(sitting)": 1
+      },
+      "bootstrap_ci95": {
+        "n": 1,
+        "sufficient_for_ci": false,
+        "mae_ci95_cm": null,
+        "rmse_ci95_cm": null,
+        "bias_ci95_cm": null
+      },
+      "selective_risk_curve": {
+        "measured_n": 1,
+        "aurc_mae_cm": 0.92,
+        "full_coverage_mae_cm": 0.92,
+        "risk_reduction_at_60pct_cm": -0.0,
+        "points": [
+          {
+            "target_coverage": 0.2,
+            "actual_coverage": 1.0,
+            "samples_retained": 1,
+            "confidence_threshold": 0.22,
+            "selective_mae_cm": 0.92,
+            "selective_rmse_cm": 0.92
+          },
+          {
+            "target_coverage": 0.4,
+            "actual_coverage": 1.0,
+            "samples_retained": 1,
+            "confidence_threshold": 0.22,
+            "selective_mae_cm": 0.92,
+            "selective_rmse_cm": 0.92
+          },
+          {
+            "target_coverage": 0.6,
+            "actual_coverage": 1.0,
+            "samples_retained": 1,
+            "confidence_threshold": 0.22,
+            "selective_mae_cm": 0.92,
+            "selective_rmse_cm": 0.92
+          },
+          {
+            "target_coverage": 0.8,
+            "actual_coverage": 1.0,
+            "samples_retained": 1,
+            "confidence_threshold": 0.22,
+            "selective_mae_cm": 0.92,
+            "selective_rmse_cm": 0.92
+          },
+          {
+            "target_coverage": 1.0,
+            "actual_coverage": 1.0,
+            "samples_retained": 1,
+            "confidence_threshold": 0.22,
+            "selective_mae_cm": 0.92,
+            "selective_rmse_cm": 0.92
+          }
+        ]
+      },
+      "by_difficult_scenario": {
+        "t07_partial_occlusion": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "below_knee_occlusion_ground_contact_invisible": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "t08_true_head_cropped_y0": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "head_cropped_at_top_border;feet_cropped_at_bottom_border": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "t09_true_feet_cropped_bottom": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "feet_cropped_at_bottom_border": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "t17_floating_feet_intact_head": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "floating_feet_or_non_floor_contact_contradiction": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        },
+        "t_groupB_edge_cropped_person": {
+          "total_labeled_samples": 1,
+          "count": 1,
+          "measured_count": 1,
+          "rejected_with_gt_count": 0,
+          "success_measurement_rate": 1.0,
+          "rejection_rate": 0.0,
+          "rejection_reasons": {},
+          "mae_cm": 0.92,
+          "rmse_cm": 0.92,
+          "median_ae_cm": 0.92,
+          "p90_error_cm": 0.92,
+          "p95_error_cm": 0.92,
+          "max_error_cm": 0.92,
+          "mean_signed_bias_cm": -0.92,
+          "interval_coverage_rate": 1.0,
+          "mean_interval_width_cm": 5.81,
+          "median_interval_width_cm": 5.81,
+          "max_interval_width_cm": 5.81,
+          "anomalous_wide_interval_count": 0
+        },
+        "t_groupE_non_standing_posture": {
+          "total_labeled_samples": 1,
+          "count": 0,
+          "measured_count": 0,
+          "rejected_with_gt_count": 1,
+          "success_measurement_rate": 0.0,
+          "rejection_rate": 1.0,
+          "rejection_reasons": {
+            "non_standing_posture(sitting)": 1
+          },
+          "mae_cm": null,
+          "rmse_cm": null,
+          "median_ae_cm": null,
+          "p90_error_cm": null,
+          "p95_error_cm": null,
+          "max_error_cm": null,
+          "mean_signed_bias_cm": null,
+          "interval_coverage_rate": null,
+          "mean_interval_width_cm": null,
+          "median_interval_width_cm": null,
+          "max_interval_width_cm": null,
+          "anomalous_wide_interval_count": 0
+        }
+      },
+      "integrity_audit": {
+        "total_records": 6,
+        "unique_image_person_pairs": 6,
+        "duplicate_records": [],
+        "has_duplicates": false,
+        "cross_split_person_leakage": {},
+        "has_person_leakage": false,
+        "splits_present": [
+          "test"
+        ],
+        "domains_present": [
+          "calibrated_3d_pinhole_projection"
+        ]
+      }
+    }
+  },
+  "mode_b_calibration_curve": {
+    "count": 19,
+    "unique_persons": 19,
+    "person_id_isolation_verified": true,
+    "method": "normalized_split_conformal_oof",
+    "expected_calibration_error": 0.0268,
+    "curve": [
+      {
+        "nominal_coverage": 0.5,
+        "empirical_coverage": 0.5263,
+        "calibration_gap": 0.0263,
+        "mean_interval_width_cm": 10.85,
+        "median_interval_width_cm": 10.83
+      },
+      {
+        "nominal_coverage": 0.7,
+        "empirical_coverage": 0.6842,
+        "calibration_gap": -0.0158,
+        "mean_interval_width_cm": 18.93,
+        "median_interval_width_cm": 18.61
+      },
+      {
+        "nominal_coverage": 0.8,
+        "empirical_coverage": 0.8421,
+        "calibration_gap": 0.0421,
+        "mean_interval_width_cm": 22.36,
+        "median_interval_width_cm": 22.99
+      },
+      {
+        "nominal_coverage": 0.9,
+        "empirical_coverage": 0.9474,
+        "calibration_gap": 0.0474,
+        "mean_interval_width_cm": 39.94,
+        "median_interval_width_cm": 41.97
+      },
+      {
+        "nominal_coverage": 0.95,
+        "empirical_coverage": 0.9474,
+        "calibration_gap": -0.0026,
+        "mean_interval_width_cm": 39.94,
+        "median_interval_width_cm": 41.97
+      }
+    ],
+    "bootstrap_ci95": {
+      "n": 19,
+      "n_bootstrap": 500,
+      "sufficient_for_bootstrap": true,
+      "small_sample_warning": true,
+      "mae_ci95_cm": [
+        4.215,
+        10.019
+      ],
+      "rmse_ci95_cm": [
+        5.76,
+        12.608
+      ],
+      "bias_ci95_cm": [
+        -4.17,
+        4.252
+      ]
+    },
+    "is_physical_measurement": false,
+    "statistical_uncertainty_note": "基于 n=19 名独立人物的探索性视觉估算校准曲线（小样本统计不确定性显著，严禁作为物理标定测量依据）。"
+  },
+  "mode_c_live_case_audits": [
+    {
+      "case_id": "mv01",
+      "condition": "calibrated_synced_3view",
+      "gt_height_cm": 174.0,
+      "status": "measured",
+      "estimated_height_cm": 174.0,
+      "abs_error_cm": 0.0,
+      "rejection_reason": null,
+      "epipolar_blind_spot_risk": false,
+      "dynamic_pose_change_suspected": false,
+      "ba_reprojection_px": 0.0,
+      "per_view_quality_scores": {
+        "cam_0": 0.98,
+        "cam_1": 0.98,
+        "cam_2": 0.98
+      }
+    },
+    {
+      "case_id": "mv02",
+      "condition": "calibrated_synced_3view",
+      "gt_height_cm": 166.0,
+      "status": "measured",
+      "estimated_height_cm": 166.14,
+      "abs_error_cm": 0.14,
+      "rejection_reason": null,
+      "epipolar_blind_spot_risk": false,
+      "dynamic_pose_change_suspected": false,
+      "ba_reprojection_px": 0.6606,
+      "per_view_quality_scores": {
+        "cam_0": 0.9203,
+        "cam_1": 0.9413,
+        "cam_2": 0.9198
+      }
+    },
+    {
+      "case_id": "mv03",
+      "condition": "calibrated_synced_3view",
+      "gt_height_cm": 182.0,
+      "status": "measured",
+      "estimated_height_cm": 182.03,
+      "abs_error_cm": 0.03,
+      "rejection_reason": null,
+      "epipolar_blind_spot_risk": false,
+      "dynamic_pose_change_suspected": false,
+      "ba_reprojection_px": 0.7289,
+      "per_view_quality_scores": {
+        "cam_0": 0.9024,
+        "cam_1": 0.9237,
+        "cam_2": 0.939
+      }
+    },
+    {
+      "case_id": "mv04",
+      "condition": "calibrated_synced_2view",
+      "gt_height_cm": 170.0,
+      "status": "measured",
+      "estimated_height_cm": 170.05,
+      "abs_error_cm": 0.05,
+      "rejection_reason": null,
+      "epipolar_blind_spot_risk": false,
+      "dynamic_pose_change_suspected": false,
+      "ba_reprojection_px": 0.4075,
+      "per_view_quality_scores": {
+        "cam_0": 0.9441,
+        "cam_1": 0.9507
+      }
+    },
+    {
+      "case_id": "mv05",
+      "condition": "calibrated_synced_3view",
+      "gt_height_cm": 178.0,
+      "status": "measured",
+      "estimated_height_cm": 178.33,
+      "abs_error_cm": 0.33,
+      "rejection_reason": null,
+      "epipolar_blind_spot_risk": false,
+      "dynamic_pose_change_suspected": false,
+      "ba_reprojection_px": 0.8122,
+      "per_view_quality_scores": {
+        "cam_0": 0.9002,
+        "cam_1": 0.9441,
+        "cam_2": 0.9008
+      }
+    },
+    {
+      "case_id": "mv06_outlier_drop",
+      "condition": "outlier_view_auto_dropped",
+      "gt_height_cm": 175.0,
+      "status": "measured",
+      "estimated_height_cm": 175.0,
+      "abs_error_cm": 0.0,
+      "rejection_reason": null,
+      "epipolar_blind_spot_risk": false,
+      "dynamic_pose_change_suspected": false,
+      "ba_reprojection_px": 0.0,
+      "per_view_quality_scores": {
+        "cam_0": 0.98,
+        "cam_1": 0.98
+      }
+    },
+    {
+      "case_id": "mv07_unscaled_sfm",
+      "condition": "unscaled_sfm_rejected",
+      "gt_height_cm": 175.0,
+      "status": "rejected",
+      "estimated_height_cm": null,
+      "abs_error_cm": null,
+      "rejection_reason": "missing_absolute_metric_scale_sfm_rejected",
+      "epipolar_blind_spot_risk": false,
+      "dynamic_pose_change_suspected": false,
+      "ba_reprojection_px": 0.0,
+      "per_view_quality_scores": {}
+    },
+    {
+      "case_id": "mv08_epipolar_blind_spot",
+      "condition": "two_view_unsynced_epipolar",
+      "gt_height_cm": 175.0,
+      "status": "rejected",
+      "estimated_height_cm": null,
+      "abs_error_cm": null,
+      "rejection_reason": "two_view_unsynced_epipolar_plane_blind_spot",
+      "epipolar_blind_spot_risk": true,
+      "dynamic_pose_change_suspected": false,
+      "ba_reprojection_px": 0.0,
+      "per_view_quality_scores": {
+        "cam_L": 0.98,
+        "cam_R": 0.98
+      }
+    },
+    {
+      "case_id": "mv09_tri_view_async_motion",
+      "condition": "tri_view_async_motion",
+      "gt_height_cm": 175.0,
+      "status": "rejected",
+      "estimated_height_cm": null,
+      "abs_error_cm": null,
+      "rejection_reason": "multiview_sync_motion_or_calibration_residual_excessive",
+      "epipolar_blind_spot_risk": false,
+      "dynamic_pose_change_suspected": false,
+      "ba_reprojection_px": 27.7977,
+      "per_view_quality_scores": {
+        "cam_0": 0.0,
+        "cam_1": 0.7928,
+        "cam_2": 0.8572
+      }
+    },
+    {
+      "case_id": "mv10_dynamic_pose_change",
+      "condition": "dynamic_pose_change",
+      "gt_height_cm": 175.0,
+      "status": "rejected",
+      "estimated_height_cm": null,
+      "abs_error_cm": null,
+      "rejection_reason": "multiview_dynamic_pose_change_detected",
+      "epipolar_blind_spot_risk": false,
+      "dynamic_pose_change_suspected": true,
+      "ba_reprojection_px": 0.0,
+      "per_view_quality_scores": {
+        "cam_0": 0.98,
+        "cam_1": 0.98,
+        "cam_2": 0.98
+      }
+    }
+  ],
+  "local_rtx4060_verification": {
+    "verified_at_utc": "2026-12-29T09:39:05.155914+00:00",
+    "phase": "phase_05",
+    "system_probe": {
+      "api_version": "0.4.0-experimental",
+      "release_version": "0.5.0-experimental",
+      "recommended_tier": "recommended_local_gpu_8gb",
+      "vram_snapshot": {
+        "cuda_available": true,
+        "gpu_name": "NVIDIA GeForce RTX 4060",
+        "total_mb": 8187.5,
+        "free_mb": 7107.0,
+        "used_mb": 1080.5,
+        "torch_allocated_mb": 0.0,
+        "torch_reserved_mb": 0.0,
+        "source": "pytorch_cuda"
+      },
+      "acceleration": {
+        "pytorch_cuda": true,
+        "compute_capability": [
+          8,
+          9
+        ],
+        "fp16_supported": true,
+        "bf16_supported": true,
+        "onnxruntime_cuda_ep": false,
+        "onnxruntime_providers": [],
+        "tensorrt_available": false,
+        "tensorrt_version": null,
+        "onnxruntime_tensorrt_ep": false
+      },
+      "scheduler_mode": "AUTO",
+      "offline_mode": true,
+      "default_offline_privacy": true
+    },
+    "batch_benchmarks": {
+      "batch_1": {
+        "batch_size": 1,
+        "succeeded": 1,
+        "failed_or_recovered": 0,
+        "total_elapsed_ms": 25.28,
+        "throughput_imgs_per_sec": 39.56,
+        "mean_latency_ms": 25.27,
+        "p50_latency_ms": 25.27,
+        "p95_latency_ms": 25.27,
+        "peak_vram_mb": 18.71
+      },
+      "batch_10": {
+        "batch_size": 10,
+        "succeeded": 10,
+        "failed_or_recovered": 0,
+        "total_elapsed_ms": 25.14,
+        "throughput_imgs_per_sec": 397.77,
+        "mean_latency_ms": 2.5,
+        "p50_latency_ms": 2.37,
+        "p95_latency_ms": 3.29,
+        "peak_vram_mb": 20.59
+      },
+      "batch_100": {
+        "batch_size": 100,
+        "succeeded": 100,
+        "failed_or_recovered": 0,
+        "total_elapsed_ms": 226.54,
+        "throughput_imgs_per_sec": 441.42,
+        "mean_latency_ms": 2.26,
+        "p50_latency_ms": 2.1,
+        "p95_latency_ms": 3.1,
+        "peak_vram_mb": 20.59
+      }
+    },
+    "cpu_gpu_parity": {
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 4060",
+      "fp32_max_abs_diff": 1e-07,
+      "fp16_max_abs_diff": 6.2e-05,
+      "fp32_parity_ok": true,
+      "fp16_parity_ok": true
+    },
+    "vram_zero_leak_recommended_5cycles": {
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 4060",
+      "cycles": 5,
+      "simulated_models_mb": [
+        350,
+        490,
+        480,
+        1066,
+        450
+      ],
+      "baseline_allocated_mb": 16.25,
+      "final_allocated_mb": 16.25,
+      "net_vram_drift_mb": 0.0,
+      "zero_leak_verified": true,
+      "cycle_logs": [
+        {
+          "cycle": 1,
+          "concurrent_live_mb": 2852.25,
+          "peak_allocated_mb": 2852.25,
+          "after_unload_mb": 16.25
+        },
+        {
+          "cycle": 2,
+          "concurrent_live_mb": 2852.25,
+          "peak_allocated_mb": 2852.25,
+          "after_unload_mb": 16.25
+        },
+        {
+          "cycle": 3,
+          "concurrent_live_mb": 2852.25,
+          "peak_allocated_mb": 2852.25,
+          "after_unload_mb": 16.25
+        },
+        {
+          "cycle": 4,
+          "concurrent_live_mb": 2852.25,
+          "peak_allocated_mb": 2852.25,
+          "after_unload_mb": 16.25
+        },
+        {
+          "cycle": 5,
+          "concurrent_live_mb": 2852.25,
+          "peak_allocated_mb": 2852.25,
+          "after_unload_mb": 16.25
+        }
+      ]
+    },
+    "vram_zero_leak_rtmpose_budget_3cycles": {
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 4060",
+      "cycles": 3,
+      "simulated_models_mb": [
+        350,
+        480,
+        1066,
+        450,
+        2442
+      ],
+      "baseline_allocated_mb": 16.25,
+      "final_allocated_mb": 16.25,
+      "net_vram_drift_mb": 0.0,
+      "zero_leak_verified": true,
+      "cycle_logs": [
+        {
+          "cycle": 1,
+          "concurrent_live_mb": 4804.25,
+          "peak_allocated_mb": 4804.25,
+          "after_unload_mb": 16.25
+        },
+        {
+          "cycle": 2,
+          "concurrent_live_mb": 4804.25,
+          "peak_allocated_mb": 4804.25,
+          "after_unload_mb": 16.25
+        },
+        {
+          "cycle": 3,
+          "concurrent_live_mb": 4804.25,
+          "peak_allocated_mb": 4804.25,
+          "after_unload_mb": 16.25
+        }
+      ]
+    },
+    "unload_check": {
+      "unloaded": true,
+      "torch_allocated_before_mb": 16.3,
+      "torch_allocated_after_mb": 16.3,
+      "reclaimed_mb": 0.0,
+      "residual_leak_detected": false
+    }
+  }
+}

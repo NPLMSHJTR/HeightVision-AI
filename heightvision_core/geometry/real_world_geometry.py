@@ -98,6 +98,9 @@ class RealWorldGeometryAudit:
     measurement_validity: Dict[str, Any] = field(default_factory=dict)
     error_propagation: Dict[str, Any] = field(default_factory=dict)
     applicable_methods: Dict[str, bool] = field(default_factory=dict)
+    # Phase 05 explicit 4-category reference classification & 11-field Mode A contract
+    reference_category: str = "unverified_size"
+    geometric_consistency_score: float = 0.0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -482,6 +485,14 @@ class RealWorldGeometryEngine:
             "degradation_reasons": degradation_reasons,
         }
 
+        ref_category = self.classify_reference_category(reference, depth)
+        checks_list = [1.0 if v else 0.0 for v in constraints_checked.values()]
+        geom_consistency = float(np.mean(checks_list)) if checks_list else 0.0
+        if validity["must_reject"]:
+            geom_consistency = min(geom_consistency, 0.15)
+        elif not valid_for_mode_a:
+            geom_consistency = min(geom_consistency, 0.55)
+
         return RealWorldGeometryAudit(
             camera_intrinsics=cam_intrinsics,
             camera_extrinsics=cam_extrinsics,
@@ -493,7 +504,82 @@ class RealWorldGeometryEngine:
             measurement_validity=validity,
             error_propagation=err_prop,
             applicable_methods=applicable_methods,
+            reference_category=ref_category,
+            geometric_consistency_score=round(geom_consistency, 4),
         )
+
+    @staticmethod
+    def classify_reference_category(
+        reference: Optional[ReferenceObjectResult],
+        depth: Optional[DepthAnalysisResult] = None,
+    ) -> str:
+        """Phase 05 P3 §5.1 strict 4-category physical reference classification.
+
+        Returns exactly one of:
+        - `grounded_known_size`: floor-standing verified physical reference coplanar/usable for ground metrology
+        - `suspended_reference`: suspended / handheld / elevated reference (FORBIDDEN for direct camera height inference!)
+        - `different_depth_plane`: verified reference standing at a different depth plane from the subject
+        - `unverified_size`: absent reference or unconfirmed physical dimensions
+        """
+        if (
+            reference is None
+            or not reference.known_height_cm
+            or not reference.scale_confirmed
+            or reference.size_reliability < 0.50
+        ):
+            return "unverified_size"
+        is_suspended = bool(
+            reference.placement_type in ("suspended", "handheld", "wall_mounted_elevated")
+            or reference.is_grounded_on_floor is False
+            or (depth is not None and depth.suspended_reference_anomaly)
+        )
+        if is_suspended:
+            return "suspended_reference"
+        if depth is not None and (depth.same_depth_plane is False or depth.depth_discrepancy_ratio > 0.08):
+            return "different_depth_plane"
+        if reference.is_grounded_on_floor is True and reference.ground_contact_confidence >= 0.60:
+            return "grounded_known_size"
+        return "different_depth_plane" if (depth is not None and depth.same_depth_plane is not True) else "grounded_known_size"
+
+    @staticmethod
+    def build_mode_a_output_contract(
+        audit: RealWorldGeometryAudit,
+        estimated_height_cm: Optional[float],
+        uncertainty_interval_cm: Optional[Tuple[float, float]],
+        head_foot: Optional[HeadFootLocalization] = None,
+        final_confidence: float = 0.0,
+        real_photo_sample_count: int = 0,
+    ) -> Dict[str, Any]:
+        """Build complete Phase 05 P3 §5.2 11-field Mode A measurement provenance payload."""
+        passed = bool(
+            audit.measurement_validity.get("valid_for_mode_a")
+            and not audit.measurement_validity.get("must_reject")
+            and estimated_height_cm is not None
+        )
+        return {
+            "estimated_height_cm": round(float(estimated_height_cm), 2) if estimated_height_cm is not None else None,
+            "uncertainty_interval_cm": (
+                [round(float(uncertainty_interval_cm[0]), 2), round(float(uncertainty_interval_cm[1]), 2)]
+                if uncertainty_interval_cm is not None
+                else None
+            ),
+            "calibration_method": audit.calibration_method,
+            "calibration_error_cm": audit.error_propagation.get("total_sigma_cm"),
+            "head_localization_error_px": round(float(getattr(head_foot, "head_uncertainty_px", 0.0)), 2) if head_foot else None,
+            "foot_localization_error_px": round(float(getattr(head_foot, "foot_uncertainty_px", 0.0)), 2) if head_foot else None,
+            "camera_parameters": {
+                "intrinsics": audit.camera_intrinsics,
+                "extrinsics": audit.camera_extrinsics,
+            },
+            "reference_object_info": {
+                "reference_category": audit.reference_category,
+                **audit.reference_object_pose,
+            },
+            "geometric_consistency_score": round(float(audit.geometric_consistency_score), 4),
+            "final_confidence": round(float(final_confidence), 4),
+            "reliability_check_passed": passed,
+            "real_photo_domain_status": "VALIDATED" if real_photo_sample_count > 0 else "WAITING_FOR_REAL_DATA(n=0)",
+        }
 
     def verify_coplanar_homography_allowed(
         self,

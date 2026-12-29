@@ -200,6 +200,15 @@ class HeadFootLocalization:
     foot_uncertainty_px: float = 4.0
     invisible_landmarks: List[str] = field(default_factory=list)
     scenario_tags: List[str] = field(default_factory=list)
+    # Phase 05 per-landmark structured evidence contract, blur/tilt/shadow & outsole separation
+    head_sharpness_score: Optional[float] = None
+    head_roll_deg: Optional[float] = None
+    left_outsole_edge_xy: Optional[Tuple[float, float]] = None
+    right_outsole_edge_xy: Optional[Tuple[float, float]] = None
+    ground_shadow_detected: bool = False
+    footwear_anatomical_note: Optional[str] = None
+    allow_height_calculation: bool = True
+    landmark_evidence: Dict[str, Dict[str, Any]] = field(default_factory=dict)
 
     pixel_height_raw: float = 0.0
     pixel_height_crown_to_sole: float = 0.0
@@ -252,6 +261,14 @@ class HeadFootLocalization:
             "foot_uncertainty_px": round(float(self.foot_uncertainty_px), 2),
             "invisible_landmarks": list(self.invisible_landmarks),
             "scenario_tags": list(self.scenario_tags),
+            "head_sharpness_score": round(float(self.head_sharpness_score), 2) if self.head_sharpness_score is not None else None,
+            "head_roll_deg": round(float(self.head_roll_deg), 2) if self.head_roll_deg is not None else None,
+            "left_outsole_edge": _pt(self.left_outsole_edge_xy),
+            "right_outsole_edge": _pt(self.right_outsole_edge_xy),
+            "ground_shadow_detected": bool(self.ground_shadow_detected),
+            "footwear_anatomical_note": self.footwear_anatomical_note,
+            "allow_height_calculation": bool(self.allow_height_calculation),
+            "landmark_evidence": dict(self.landmark_evidence),
             "pixel_height_raw": round(float(self.pixel_height_raw), 2),
             "pixel_height_crown_to_sole": round(float(self.pixel_height_crown_to_sole), 2),
             "manually_adjusted": bool(self.manually_adjusted),

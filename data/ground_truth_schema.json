@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/NPLMSHJTR/HeightVision-AI/data/ground_truth_schema.json",
-  "title": "HeightVision AI Real-World Ground Truth Record Schema (Phase 04)",
-  "description": "Strict audit-grade schema for real-photograph human height measurement ground truth. Missing fields must be explicit null (never fabricated). Strictly separates physical stadiometer height from SMPL, 3D keypoint, pixel, and monocular-recovered heights.",
+  "title": "HeightVision AI Real-World Ground Truth Record Schema (Phase 05)",
+  "description": "Audit-grade schema for real-photograph human height ground truth. Backward-compatible with Phase 04 while adding Phase 05 physical instrument calibration, repeated measurement spread QC, operator/device/lens provenance, floor flatness, foot contact state, annotation linkage, SHA-256 integrity, and consent/cloud-upload governance. Missing fields must be explicit null (never fabricated or backfilled from model predictions).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -35,13 +35,55 @@
     "person_id": {
       "type": "string",
       "minLength": 1,
-      "description": "Anonymized subject identifier used for strict train/val/test zero-leakage partitioning."
+      "description": "Anonymized subject identifier (e.g., hv_subj_a1b2c3d4e5f6; NEVER name/phone/email)."
     },
     "true_height_cm": {
       "type": ["number", "null"],
       "minimum": 40.0,
       "maximum": 260.0,
-      "description": "Independently physically measured bare/standing stature in cm (null if unlabeled; NEVER photo-estimated)."
+      "description": "Independently physically measured standing stature in cm (null if unlabeled; NEVER model-predicted)."
+    },
+    "height_source_type": {
+      "type": "string",
+      "enum": ["physical_instrument", "unlabeled", "model_prediction_forbidden"],
+      "default": "physical_instrument",
+      "description": "Audit guard: model predictions are strictly forbidden from populating true_height_cm."
+    },
+    "repeated_height_readings_cm": {
+      "type": ["array", "null"],
+      "items": { "type": "number", "minimum": 40.0, "maximum": 260.0 },
+      "description": "Independent repeated stadiometer/tape readings in cm for repeatability QC."
+    },
+    "measurement_repeat_count": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "maximum": 20
+    },
+    "measurement_uncertainty_cm": {
+      "type": ["number", "null"],
+      "minimum": 0.0,
+      "maximum": 10.0,
+      "description": "Physical measurement instrument / repeatability uncertainty (+/- cm)."
+    },
+    "instrument_model": {
+      "type": ["string", "null"],
+      "description": "Physical measurement instrument model (e.g., Seca_213_Stadiometer)."
+    },
+    "instrument_calibrated": {
+      "type": ["boolean", "null"],
+      "description": "Whether the physical measurement instrument passed calibration verification before capture."
+    },
+    "instrument_last_calibrated_date": {
+      "type": ["string", "null"],
+      "description": "ISO-8601 calibration date (YYYY-MM-DD)."
+    },
+    "measured_at_utc": {
+      "type": ["string", "null"],
+      "description": "ISO-8601 UTC timestamp of physical height measurement."
+    },
+    "operator_id": {
+      "type": ["string", "null"],
+      "description": "Anonymized operator code (e.g., op_01; NEVER personal name/phone)."
     },
     "shod_height_cm": {
       "type": ["number", "null"],
@@ -81,9 +123,34 @@
       "minLength": 1,
       "description": "Anonymized image identifier (NEVER store local absolute filesystem paths or PII)."
     },
+    "image_sha256": {
+      "type": ["string", "null"],
+      "description": "SHA-256 hex digest of original local image for tamper & duplicate detection."
+    },
+    "annotation_file_id": {
+      "type": ["string", "null"],
+      "description": "Linked dual-annotator consensus pixel annotation identifier."
+    },
     "camera_id": {
       "type": ["string", "null"],
       "description": "Device/lens identifier (e.g., cam_iphone15_main_24mm_fixed)."
+    },
+    "camera_model": {
+      "type": ["string", "null"],
+      "description": "Camera / phone hardware model name."
+    },
+    "lens_focal_length_mm": {
+      "type": ["number", "null"],
+      "exclusiveMinimum": 0.0,
+      "maximum": 1200.0
+    },
+    "view_angle_label": {
+      "type": ["string", "null"],
+      "enum": ["frontal_0deg", "oblique_30deg", "oblique_45deg", "side_90deg", "rear_180deg", "multiview_sync", "unknown", null]
+    },
+    "capture_environment": {
+      "type": ["string", "null"],
+      "description": "Scene environment tag (e.g., indoor_lab_flat_floor, outdoor_courtyard)."
     },
     "camera_intrinsics": {
       "type": ["object", "null"],
@@ -145,6 +212,25 @@
     "ground_plane_valid": {
       "type": ["boolean", "null"],
       "description": "True if subject and grounded reference stand on verified flat horizontal floor (<= 1 deg slope)."
+    },
+    "ground_flatness_deg": {
+      "type": ["number", "null"],
+      "minimum": 0.0,
+      "maximum": 45.0,
+      "description": "Measured floor slope/unevenness in degrees (measured by spirit level or inclinometer)."
+    },
+    "foot_ground_contact_state": {
+      "type": "string",
+      "enum": [
+        "both_feet_flat_on_floor",
+        "single_foot_planted_stride",
+        "standing_on_step_or_platform",
+        "feet_suspended_off_floor",
+        "feet_occluded",
+        "feet_cropped",
+        "unknown"
+      ],
+      "default": "unknown"
     },
     "image_resolution": {
       "type": "array",
@@ -217,6 +303,14 @@
         "pending_consent_do_not_use",
         "withdrawn_delete_immediately"
       ]
+    },
+    "consent_timestamp_utc": {
+      "type": ["string", "null"]
+    },
+    "cloud_upload_authorized": {
+      "type": "boolean",
+      "default": false,
+      "description": "Must remain false by default; raw photographs stay strictly local unless explicitly authorized."
     },
     "split": {
       "type": "string",

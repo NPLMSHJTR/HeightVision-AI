@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HeightVisionAnnotationTool v0.5 — Precision Dual-Annotator Laboratory</title>
+<style>
+  :root {
+    --bg:#f5f7fb; --glass:rgba(255,255,255,0.82); --border:rgba(15,23,42,0.10);
+    --text:#0f172a; --muted:#475569; --accent:#2563eb; --accent-soft:#dbeafe;
+    --danger:#dc2626; --warn:#d97706; --ok:#059669;
+  }
+  * { box-sizing:border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif; }
+  body { margin:0; background:radial-gradient(circle at 12% 10%, #e0f2fe 0%, #f8fafc 45%, #eef2ff 100%); color:var(--text); display:flex; height:100vh; overflow:hidden; }
+  #sidebar { width:380px; background:var(--glass); backdrop-filter:blur(18px); padding:14px; overflow-y:auto; border-right:1px solid var(--border); display:flex; flex-direction:column; gap:10px; }
+  #viewport { flex:1; position:relative; overflow:hidden; background:#0f172a; cursor:crosshair; }
+  canvas#canvas { display:block; width:100%; height:100%; }
+  .card { background:rgba(255,255,255,0.92); border:1px solid var(--border); border-radius:14px; padding:11px; box-shadow:0 4px 16px rgba(15,23,42,0.05); }
+  h2 { margin:0; font-size:15px; font-weight:700; display:flex; justify-content:space-between; align-items:center; }
+  .pill { font-size:10px; padding:2px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-weight:700; }
+  label { display:block; font-size:11px; color:var(--muted); margin:5px 0 2px; font-weight:600; }
+  input, select, button { width:100%; padding:6px 8px; border-radius:9px; border:1px solid #cbd5e1; background:#ffffff; color:var(--text); font-size:12px; }
+  button { cursor:pointer; font-weight:600; transition:all .15s ease; }
+  button:hover { border-color:var(--accent); background:#f8fafc; }
+  button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.warn { background:#fff7ed; color:#c2410c; border-color:#fdba74; }
+  button.good { background:#ecfdf5; color:#047857; border-color:#6ee7b7; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px; }
+  #hud { position:absolute; top:12px; left:12px; background:rgba(255,255,255,0.92); color:var(--text); padding:7px 12px; border-radius:10px; font-size:12px; font-weight:600; box-shadow:0 4px 16px rgba(0,0,0,0.22); pointer-events:none; }
+  #loupeWrap { position:absolute; right:14px; bottom:14px; background:rgba(255,255,255,0.94); padding:6px; border-radius:14px; box-shadow:0 8px 24px rgba(0,0,0,0.3); text-align:center; pointer-events:none; }
+  #loupe { width:156px; height:156px; border-radius:10px; border:1px solid #94a3b8; display:block; image-rendering:pixelated; }
+  .note { font-size:11px; color:#92400e; background:#fef3c7; padding:6px 8px; border-radius:8px; line-height:1.4; }
+  .autosave { font-size:11px; color:var(--ok); font-weight:600; margin-top:4px; }
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <div class="card">
+    <h2>HeightVision Lab Annotator <span class="pill">v0.5 · P1</span></h2>
+    <div class="note" style="margin-top:6px;">本地离线运行，图像绝不上传。必须区分【解剖头顶 vs 可见发顶】与【足跟/脚尖/鞋底/接地点 vs 脚踝】，遮挡点严禁虚构坐标！</div>
+  </div>
+  <div class="card">
+    <label>1. 加载本地待标图像 & 标注元数据</label>
+    <input type="file" id="imgInput" accept="image/*" />
+    <div class="grid2">
+      <div><label>标注员 ID</label><input id="annotatorId" value="annotator_A" /></div>
+      <div><label>匿名人物 ID</label><input id="personId" value="hv_subj_0001" /></div>
+    </div>
+    <div class="grid3">
+      <div><label>可信度</label><input id="conf" type="number" min="0" max="1" step="0.05" value="0.95" /></div>
+      <div><label>版本</label><input id="version" type="number" min="1" value="1" /></div>
+      <div><label>冲突阈值px</label><input id="diffThresh" type="number" min="1" value="8" /></div>
+    </div>
+    <div class="grid3" style="margin-top:6px;">
+      <button id="undoBtn">撤销 (Ctrl+Z)</button>
+      <button id="redoBtn">重做 (Ctrl+Y)</button>
+      <button id="resetView">重置视角</button>
+    </div>
+    <div class="autosave" id="saveIndicator">自动保存就绪 (localStorage)</div>
+  </div>
+  <div class="card">
+    <label>2. 头部边界（区分真实颅顶 vs 头发最高点）</label>
+    <div class="grid2 toolGroup">
+      <button data-tool="anatomical_head_top" class="active">真实解剖学头顶</button>
+      <button data-tool="visible_hair_apex">可见头发最高点</button>
+      <button data-tool="head_top">兼容头顶(head_top)</button>
+      <button data-tool="left_ear">左耳边界点</button>
+      <button data-tool="right_ear">右耳边界点</button>
+    </div>
+    <label style="margin-top:8px;">3. 足部与接地边界（严禁将脚踝当脚底）</label>
+    <div class="grid2 toolGroup">
+      <button data-tool="ground_contact">地面接触点</button>
+      <button data-tool="left_heel">左足跟</button>
+      <button data-tool="right_heel">右足跟</button>
+      <button data-tool="left_toe">左脚尖</button>
+      <button data-tool="right_toe">右脚尖</button>
+      <button data-tool="left_outsole_edge">左鞋底边界</button>
+      <button data-tool="right_outsole_edge">右鞋底边界</button>
+    </div>
+    <label style="margin-top:8px;">4. 下肢骨骼参考点 & 多边形</label>
+    <div class="grid3 toolGroup">
+      <button data-tool="left_ankle">左脚踝</button>
+      <button data-tool="right_ankle">右脚踝</button>
+      <button data-tool="left_knee">左膝盖</button>
+      <button data-tool="right_knee">右膝盖</button>
+      <button data-tool="left_hip">左髋部</button>
+      <button data-tool="right_hip">右髋部</button>
+      <button data-tool="contour_polygon">人体轮廓</button>
+      <button data-tool="visible_sole_contour">鞋底轮廓</button>
+      <button data-tool="occlusion_region">遮挡区域</button>
+    </div>
+    <div class="grid3" style="margin-top:8px;">
+      <button id="markOccluded" class="warn">标为【遮挡】</button>
+      <button id="markCropped" class="warn">标为【裁切】</button>
+      <button id="markUncertain" class="warn">【不可确定】</button>
+    </div>
+  </div>
+  <div class="card">
+    <label>5. 导入/导出 & 双人冲突对比</label>
+    <div class="grid2">
+      <button id="exportJson" class="good">导出 JSON</button>
+      <button id="exportCsv" class="good">导出 CSV</button>
+    </div>
+    <label>导入已有标注 JSON（继续编辑）</label>
+    <input type="file" id="importJson" accept=".json" />
+    <label>载入另一标注员 JSON（可视化分歧 > 阈值）</label>
+    <input type="file" id="peerJson" accept=".json" />
+    <pre id="conflictBox" style="font-size:11px;max-height:110px;overflow:auto;margin:6px 0 0;color:#b91c1c;"></pre>
+  </div>
+  <div class="card">
+    <label>实时关键点状态</label>
+    <pre id="statusBox" style="font-size:10px;max-height:150px;overflow:auto;margin:4px 0 0;"></pre>
+  </div>
+</div>
+<div id="viewport">
+  <canvas id="canvas"></canvas>
+  <div id="hud">未加载图片 | 缩放: 100% | 像素: (-, -)</div>
+  <div id="loupeWrap">
+    <canvas id="loupe" width="156" height="156"></canvas>
+    <div style="font-size:10px;color:#334155;font-weight:700;margin-top:3px;">6× 高清像素放大镜</div>
+  </div>
+</div>
+<script>
+const LANDMARKS = [
+  "head_top","left_heel","right_heel","left_toe","right_toe","ground_contact",
+  "anatomical_head_top","visible_hair_apex","left_ear","right_ear",
+  "left_ankle","right_ankle","left_knee","right_knee","left_hip","right_hip",
+  "left_outsole_edge","right_outsole_edge"
+];
+const COLORS = {
+  anatomical_head_top:"#dc2626", visible_hair_apex:"#f97316", head_top:"#ef4444",
+  left_ear:"#a855f7", right_ear:"#9333ea", ground_contact:"#16a34a",
+  left_heel:"#0284c7", right_heel:"#2563eb", left_toe:"#f59e0b", right_toe:"#d97706",
+  left_outsole_edge:"#10b981", right_outsole_edge:"#059669",
+  left_ankle:"#38bdf8", right_ankle:"#60a5fa", left_knee:"#ec4899", right_knee:"#db2777",
+  left_hip:"#6366f1", right_hip:"#4f46e5"
+};
+const state = {
+  img:null, imageId:"unnamed", scale:1, ox:0, oy:0, tool:"anatomical_head_top",
+  landmarks: Object.fromEntries(LANDMARKS.map(k => [k, {x:null,y:null,visibility:"unlabeled",confidence:1.0}])),
+  contour_polygon:[], visible_sole_contour:[], occlusion_regions:[],
+  peerLandmarks:null, undoStack:[], redoStack:[]
+};
+const canvas = document.getElementById("canvas"), ctx = canvas.getContext("2d");
+const loupe = document.getElementById("loupe"), lctx = loupe.getContext("2d");
+function snapshot(){
+  return JSON.stringify({
+    landmarks: state.landmarks, contour_polygon: state.contour_polygon,
+    visible_sole_contour: state.visible_sole_contour, occlusion_regions: state.occlusion_regions
+  });
+}
+function pushUndo(){
+  state.undoStack.push(snapshot());
+  if(state.undoStack.length > 80) state.undoStack.shift();
+  state.redoStack = [];
+}
+function autoSave(){
+  try {
+    localStorage.setItem("hv_annotator_v05_" + state.imageId, JSON.stringify(buildRecord()));
+    document.getElementById("saveIndicator").textContent = "已自动保存 @ " + new Date().toLocaleTimeString();
+  } catch(e){}
+}
+function resize(){ canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; draw(); }
+window.addEventListener("resize", resize);
+function toImg(cx, cy){ return [(cx - state.ox)/state.scale, (cy - state.oy)/state.scale]; }
+function drawLoupe(ix, iy){
+  lctx.clearRect(0,0,156,156);
+  lctx.fillStyle="#0f172a"; lctx.fillRect(0,0,156,156);
+  if(!state.img) return;
+  const r = 13; // 26x26 source patch -> 6x zoom into 156x156
+  lctx.imageSmoothingEnabled = false;
+  lctx.drawImage(state.img, ix - r, iy - r, r*2, r*2, 0, 0, 156, 156);
+  lctx.strokeStyle="rgba(239,68,68,0.9)"; lctx.lineWidth=1;
+  lctx.beginPath(); lctx.moveTo(78,0); lctx.lineTo(78,156); lctx.moveTo(0,78); lctx.lineTo(156,78); lctx.stroke();
+}
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save(); ctx.translate(state.ox, state.oy); ctx.scale(state.scale, state.scale);
+  if(state.img) ctx.drawImage(state.img, 0, 0);
+  const drawPoly = (pts, col) => {
+    if(pts.length < 2) return;
+    ctx.strokeStyle=col; ctx.lineWidth=2/state.scale; ctx.beginPath();
+    pts.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke();
+  };
+  drawPoly(state.contour_polygon, "#06b6d4");
+  drawPoly(state.visible_sole_contour, "#10b981");
+  state.occlusion_regions.forEach(reg=> drawPoly(reg.polygon, "#f97316"));
+  const thresh = parseFloat(document.getElementById("diffThresh").value)||8;
+  const conflicts = [];
+  for(const k of LANDMARKS){
+    const pt = state.landmarks[k];
+    if(pt.visibility==="visible" && pt.x!==null){
+      ctx.fillStyle = COLORS[k] || "#fff"; ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.5/state.scale, 0, Math.PI*2); ctx.fill();
+      ctx.font = `${11/state.scale}px sans-serif`; ctx.fillText(k, pt.x + 6/state.scale, pt.y - 3/state.scale);
+    }
+    if(state.peerLandmarks && state.peerLandmarks[k]){
+      const p2 = state.peerLandmarks[k];
+      if(p2.visibility==="visible" && p2.x!==null){
+        ctx.strokeStyle="#f43f5e"; ctx.lineWidth=1.8/state.scale;
+        ctx.beginPath(); ctx.arc(p2.x, p2.y, 6/state.scale, 0, Math.PI*2); ctx.stroke();
+        if(pt.visibility==="visible" && pt.x!==null){
+          const d = Math.hypot(pt.x - p2.x, pt.y - p2.y);
+          if(d > thresh){
+            ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+            conflicts.push(`${k}: 偏差 ${d.toFixed(1)}px > ${thresh}px`);
+          }
+        } else { conflicts.push(`${k}: 可见性冲突 (${pt.visibility} vs visible)`); }
+      } else if(pt.visibility==="visible"){ conflicts.push(`${k}: 可见性冲突 (visible vs ${p2.visibility})`); }
+    }
+  }
+  ctx.restore();
+  const visSummary = {};
+  for(const k of LANDMARKS){ if(state.landmarks[k].visibility !== "unlabeled") visSummary[k] = state.landmarks[k]; }
+  document.getElementById("statusBox").textContent = JSON.stringify(visSummary, null, 1);
+  document.getElementById("conflictBox").textContent = conflicts.length ? ("发现分歧 ("+conflicts.length+"):
+" + conflicts.join("
+")) : (state.peerLandmarks ? "双人标注完全一致" : "");
+}
+document.querySelectorAll(".toolGroup button").forEach(btn=> btn.onclick = ()=>{
+  document.querySelectorAll(".toolGroup button").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active"); state.tool = btn.dataset.tool;
+});
+function applyNonVisible(vis){
+  if(!LANDMARKS.includes(state.tool)) return;
+  pushUndo();
+  state.landmarks[state.tool] = {x:null, y:null, visibility:vis, confidence:parseFloat(document.getElementById("conf").value)||0.9};
+  autoSave(); draw();
+}
+document.getElementById("markOccluded").onclick = ()=> applyNonVisible("occluded");
+document.getElementById("markCropped").onclick = ()=> applyNonVisible("cropped_out_of_frame");
+document.getElementById("markUncertain").onclick = ()=> applyNonVisible("uncertain_occluded");
+function doUndo(){
+  if(!state.undoStack.length) return;
+  state.redoStack.push(snapshot());
+  Object.assign(state, JSON.parse(state.undoStack.pop()));
+  autoSave(); draw();
+}
+function doRedo(){
+  if(!state.redoStack.length) return;
+  state.undoStack.push(snapshot());
+  Object.assign(state, JSON.parse(state.redoStack.pop()));
+  autoSave(); draw();
+}
+document.getElementById("undoBtn").onclick = doUndo;
+document.getElementById("redoBtn").onclick = doRedo;
+window.addEventListener("keydown", e => {
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="z"){ e.preventDefault(); doUndo(); }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="y"){ e.preventDefault(); doRedo(); }
+});
+document.getElementById("imgInput").onchange = e => {
+  const f = e.target.files[0]; if(!f) return; state.imageId = f.name;
+  const saved = localStorage.getItem("hv_annotator_v05_" + state.imageId);
+  if(saved){ try { const rec = JSON.parse(saved); if(rec.landmarks) Object.assign(state.landmarks, rec.landmarks); } catch(_){} }
+  const img = new Image(); img.onload = () => {
+    state.img = img;
+    state.scale = Math.min(canvas.width/img.width, canvas.height/img.height)*0.92;
+    state.ox=(canvas.width-img.width*state.scale)/2; state.oy=(canvas.height-img.height*state.scale)/2;
+    draw();
+  };
+  img.src = URL.createObjectURL(f);
+};
+document.getElementById("importJson").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  f.text().then(t => {
+    const rec = JSON.parse(t);
+    pushUndo();
+    if(rec.landmarks) Object.assign(state.landmarks, rec.landmarks);
+    if(rec.contour_polygon) state.contour_polygon = rec.contour_polygon;
+    if(rec.visible_sole_contour) state.visible_sole_contour = rec.visible_sole_contour;
+    if(rec.annotator_id) document.getElementById("annotatorId").value = rec.annotator_id;
+    if(rec.person_id) document.getElementById("personId").value = rec.person_id;
+    autoSave(); draw();
+  });
+};
+document.getElementById("peerJson").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  f.text().then(t => { const rec = JSON.parse(t); state.peerLandmarks = rec.landmarks || null; draw(); });
+};
+document.getElementById("resetView").onclick = ()=>{
+  if(!state.img) return;
+  state.scale=Math.min(canvas.width/state.img.width,canvas.height/state.img.height)*0.92;
+  state.ox=(canvas.width-state.img.width*state.scale)/2; state.oy=(canvas.height-state.img.height*state.scale)/2; draw();
+};
+let panning=false, sx=0, sy=0;
+canvas.oncontextmenu = e => e.preventDefault();
+canvas.onmousedown = e => {
+  if(e.button===2){ panning=true; sx=e.clientX-state.ox; sy=e.clientY-state.oy; return; }
+  if(!state.img) return;
+  const r = canvas.getBoundingClientRect(); const [ix, iy] = toImg(e.clientX-r.left, e.clientY-r.top);
+  pushUndo();
+  if(LANDMARKS.includes(state.tool)){
+    state.landmarks[state.tool] = {x:+ix.toFixed(2), y:+iy.toFixed(2), visibility:"visible", confidence:parseFloat(document.getElementById("conf").value)||0.95};
+  } else if(state.tool==="contour_polygon"){ state.contour_polygon.push([+ix.toFixed(2), +iy.toFixed(2)]); }
+  else if(state.tool==="visible_sole_contour"){ state.visible_sole_contour.push([+ix.toFixed(2), +iy.toFixed(2)]); }
+  else if(state.tool==="occlusion_region"){
+    if(!state.occlusion_regions.length) state.occlusion_regions.push({label:"partial", polygon:[], severity:"partial"});
+    state.occlusion_regions[state.occlusion_regions.length-1].polygon.push([+ix.toFixed(2), +iy.toFixed(2)]);
+  }
+  autoSave(); draw();
+};
+canvas.onmousemove = e => {
+  const r = canvas.getBoundingClientRect();
+  if(panning){ state.ox=e.clientX-sx; state.oy=e.clientY-sy; draw(); return; }
+  const [ix, iy] = toImg(e.clientX-r.left, e.clientY-r.top);
+  document.getElementById("hud").textContent = `${state.imageId} | 缩放: ${(state.scale*100).toFixed(0)}% | 像素: (${ix.toFixed(1)}, ${iy.toFixed(1)}) | 工具: ${state.tool}`;
+  drawLoupe(ix, iy);
+};
+window.onmouseup = ()=> panning=false;
+canvas.onwheel = e => {
+  e.preventDefault(); const r = canvas.getBoundingClientRect();
+  const mx = e.clientX-r.left, my = e.clientY-r.top;
+  const f = e.deltaY < 0 ? 1.15 : 0.87;
+  const ns = Math.max(0.3, Math.min(16.0, state.scale*f));
+  state.ox = mx - (mx - state.ox)*(ns/state.scale); state.oy = my - (my - state.oy)*(ns/state.scale);
+  state.scale = ns; draw();
+};
+function buildRecord(){
+  return {
+    image_id: state.imageId, person_id: document.getElementById("personId").value,
+    annotator_id: document.getElementById("annotatorId").value,
+    source_type: "manual_human",
+    version: parseInt(document.getElementById("version").value)||1,
+    image_resolution: state.img ? [state.img.width, state.img.height] : [0,0],
+    landmarks: state.landmarks, contour_polygon: state.contour_polygon,
+    visible_sole_contour: state.visible_sole_contour,
+    occlusion_regions: state.occlusion_regions,
+    annotation_confidence: parseFloat(document.getElementById("conf").value)||0.95,
+    timestamp_utc: new Date().toISOString()
+  };
+}
+function download(name, text, mime){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=name; a.click(); }
+document.getElementById("exportJson").onclick = ()=> download(`${state.imageId}_hv_annotation_v05.json`, JSON.stringify(buildRecord(), null, 2), "application/json");
+document.getElementById("exportCsv").onclick = ()=>{
+  const rec = buildRecord();
+  const cols = ["image_id","person_id","annotator_id","version", ...LANDMARKS.flatMap(k=>[k+"_x",k+"_y",k+"_vis"])];
+  const vals = [rec.image_id, rec.person_id, rec.annotator_id, rec.version, ...LANDMARKS.flatMap(k=>[rec.landmarks[k].x??"", rec.landmarks[k].y??"", rec.landmarks[k].visibility])];
+  download(`${state.imageId}_hv_annotation_v05.csv`, cols.join(",")+"\n"+vals.join(","), "text/csv");
+};
+resize();
+</script>
+</body>
+</html>

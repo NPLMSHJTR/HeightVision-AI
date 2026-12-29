@@ -517,9 +517,31 @@ class ModeBErrorDecomposer:
                 out[k] = cls._metrics_from_pairs(gt_l, pr_l, iv_l)
             return out
 
+        def _distance_bin(d: Optional[float]) -> str:
+            if d is None:
+                return "unmeasured_distance"
+            if d < 2.2:
+                return "near(<2.2m)"
+            if d <= 4.0:
+                return "mid(2.2-4.0m)"
+            return "far(>4.0m)"
+
+        def _focal_bin(r: Dict[str, Any]) -> str:
+            cam = r.get("camera_model") or r.get("camera_id")
+            f_mm = r.get("lens_focal_length_mm")
+            if f_mm is not None:
+                f_val = float(f_mm)
+                band = "wide(<26mm)" if f_val < 26.0 else ("standard(26-50mm)" if f_val <= 50.0 else "tele(>50mm)")
+                return f"{cam}:{band}" if cam else band
+            return str(cam) if cam else "unknown_camera_focal"
+
         return {
             "count": len(valid),
             "by_height_bin": _group_stats(lambda r: _height_bin(float(r["gt_height_cm"]))),
+            "by_capture_distance": _group_stats(
+                lambda r: _distance_bin(float(r["capture_distance_m"]) if r.get("capture_distance_m") is not None else None)
+            ),
+            "by_camera_focal": _group_stats(_focal_bin),
             "by_pose": _group_stats(lambda r: r.get("pose_category", "unknown")),
             "by_footwear": _group_stats(lambda r: r.get("footwear_category", "unknown")),
             "by_perspective_risk": _group_stats(lambda r: r.get("perspective_risk_level", "unknown")),
@@ -529,6 +551,121 @@ class ModeBErrorDecomposer:
                     "short_leg_ratio(<0.49)" if (r.get("leg_to_height_ratio") or 0.51) < 0.49
                     else ("long_leg_ratio(>0.54)" if (r.get("leg_to_height_ratio") or 0.51) > 0.54 else "typical_leg_ratio")
                 )
+            ),
+        }
+
+    @staticmethod
+    def bootstrap_metric_ci(
+        gt_vals: List[float],
+        pred_vals: List[float],
+        n_boot: int = 500,
+        seed: int = 42,
+    ) -> Dict[str, Any]:
+        """Compute non-parametric bootstrap 95% confidence intervals for MAE, RMSE, and Mean Bias.
+
+        Explicitly exposes small-sample statistical uncertainty (prevents over-claiming from small N!).
+        """
+        n = len(gt_vals)
+        if n < 3 or len(pred_vals) != n:
+            return {"n": n, "sufficient_for_bootstrap": False, "mae_ci95_cm": None, "rmse_ci95_cm": None, "bias_ci95_cm": None}
+        gt = np.asarray(gt_vals, dtype=np.float64)
+        pr = np.asarray(pred_vals, dtype=np.float64)
+        signed = pr - gt
+        rng = np.random.default_rng(seed)
+        idx = rng.integers(0, n, size=(n_boot, n))
+        boot_s = signed[idx]
+        boot_mae = np.mean(np.abs(boot_s), axis=1)
+        boot_rmse = np.sqrt(np.mean(boot_s ** 2, axis=1))
+        boot_bias = np.mean(boot_s, axis=1)
+        return {
+            "n": n,
+            "n_bootstrap": n_boot,
+            "sufficient_for_bootstrap": True,
+            "small_sample_warning": bool(n < 30),
+            "mae_ci95_cm": [round(float(np.percentile(boot_mae, 2.5)), 3), round(float(np.percentile(boot_mae, 97.5)), 3)],
+            "rmse_ci95_cm": [round(float(np.percentile(boot_rmse, 2.5)), 3), round(float(np.percentile(boot_rmse, 97.5)), 3)],
+            "bias_ci95_cm": [round(float(np.percentile(boot_bias, 2.5)), 3), round(float(np.percentile(boot_bias, 97.5)), 3)],
+        }
+
+    @classmethod
+    def compute_reliability_calibration_curve(
+        cls,
+        samples: List[Dict[str, Any]],
+        n_folds: int = 5,
+        nominal_levels: Tuple[float, ...] = (0.50, 0.70, 0.80, 0.90, 0.95),
+    ) -> Dict[str, Any]:
+        """Compute person_id-isolated adaptive split-conformal reliability curve (Nominal vs Empirical Coverage + ECE).
+
+        Uses normalized residual nonconformity scores `|y - y_hat| / sigma` fitted ONLY on out-of-fold
+        subjects (NEVER the evaluated person_id!) across multiple nominal confidence levels.
+        """
+        valid = [s for s in samples if s.get("gt_height_cm") is not None and s.get("fusion_cm") is not None]
+        if len(valid) < 4:
+            return {"count": len(valid), "calibrated": False, "curve": [], "ece": None}
+
+        unique_pids = sorted({str(s["person_id"]) for s in valid})
+        k_folds = max(2, min(n_folds, len(unique_pids)))
+        pid_to_fold = {pid: idx % k_folds for idx, pid in enumerate(unique_pids)}
+
+        # Precompute OOF predictions and per-sample uncertainty scale sigma
+        oof_records: List[Dict[str, Any]] = []
+        for s in valid:
+            fold = pid_to_fold[str(s["person_id"])]
+            train_rows = [r for r in valid if pid_to_fold[str(r["person_id"])] != fold]
+            x_tr = np.asarray([float(r["fusion_cm"]) for r in train_rows], dtype=np.float64)
+            y_tr = np.asarray([float(r["gt_height_cm"]) for r in train_rows], dtype=np.float64)
+            sig_tr = np.asarray([max(2.0, float(r.get("sigma_cm", 8.0))) for r in train_rows], dtype=np.float64)
+            x_mu, y_mu = float(np.mean(x_tr)), float(np.mean(y_tr))
+            slope = float(np.clip(0.5 * (float(np.mean((x_tr - x_mu) * (y_tr - y_mu))) / (float(np.var(x_tr)) + 25.0)) + 0.5, 0.35, 1.15))
+            intercept = y_mu - slope * x_mu
+            tr_scores = np.sort(np.abs(y_tr - (slope * x_tr + intercept)) / sig_tr)
+            p_val = float(np.clip(slope * float(s["fusion_cm"]) + intercept, 142.0, 198.0))
+            p_sig = max(2.0, float(s.get("sigma_cm", 8.0)))
+            oof_records.append({
+                "gt": float(s["gt_height_cm"]),
+                "pred": p_val,
+                "sigma": p_sig,
+                "tr_scores": tr_scores,
+            })
+
+        curve: List[Dict[str, Any]] = []
+        abs_cal_gaps: List[float] = []
+        for alpha_cov in nominal_levels:
+            covered = []
+            widths = []
+            for rec in oof_records:
+                sc = rec["tr_scores"]
+                n_tr = len(sc)
+                q_idx = min(n_tr - 1, max(0, int(math.ceil(alpha_cov * (n_tr + 1))) - 1))
+                q_mult = float(sc[q_idx])
+                half_w = max(2.5, q_mult * rec["sigma"])
+                lo, hi = rec["pred"] - half_w, rec["pred"] + half_w
+                covered.append(1.0 if lo <= rec["gt"] <= hi else 0.0)
+                widths.append(2.0 * half_w)
+            emp_cov = float(np.mean(covered))
+            gap = abs(emp_cov - float(alpha_cov))
+            abs_cal_gaps.append(gap)
+            curve.append({
+                "nominal_coverage": round(float(alpha_cov), 3),
+                "empirical_coverage": round(emp_cov, 4),
+                "calibration_gap": round(emp_cov - float(alpha_cov), 4),
+                "mean_interval_width_cm": round(float(np.mean(widths)), 2),
+                "median_interval_width_cm": round(float(np.median(widths)), 2),
+            })
+
+        gt_all = [r["gt"] for r in oof_records]
+        pr_all = [r["pred"] for r in oof_records]
+        return {
+            "count": len(valid),
+            "unique_persons": len(unique_pids),
+            "person_id_isolation_verified": True,
+            "method": "normalized_split_conformal_oof",
+            "expected_calibration_error": round(float(np.mean(abs_cal_gaps)), 4),
+            "curve": curve,
+            "bootstrap_ci95": cls.bootstrap_metric_ci(gt_all, pr_all),
+            "is_physical_measurement": False,
+            "statistical_uncertainty_note": (
+                f"基于 n={len(valid)} 名独立人物的探索性视觉估算校准曲线（小样本统计不确定性显著，严禁作为物理标定测量依据）。"
             ),
         }
 

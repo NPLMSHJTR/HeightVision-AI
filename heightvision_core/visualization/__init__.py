@@ -1,17 +1,13 @@
-"""Multi-layer visual overlay renderer, perspective comparison view, charts, PDF report, and Gradio workbench."""
+"""Visualization, multi-layer overlays, Gradio workbench, PDF report & Phase 05 Desktop Lab UI."""
 
-from heightvision_core.visualization.renderer import (
-    LayerConfig,
-    render_multilayer_overlay,
-    render_perspective_comparison,
-    render_multi_person_chart,
+from heightvision_core.visualization.desktop_lab_ui import (
+    DESKTOP_LAB_PAGES,
+    build_desktop_lab_workbench_html,
+    export_desktop_lab_bundle,
 )
-from heightvision_core.visualization.pdf_report import generate_measurement_pdf
 
 __all__ = [
-    "LayerConfig",
-    "render_multilayer_overlay",
-    "render_perspective_comparison",
-    "render_multi_person_chart",
-    "generate_measurement_pdf",
+    "DESKTOP_LAB_PAGES",
+    "build_desktop_lab_workbench_html",
+    "export_desktop_lab_bundle",
 ]

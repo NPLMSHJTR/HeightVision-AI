@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HeightVision AI Laboratory — Phase 05 Desktop Workbench</title>
+<style>
+  :root {
+    --aurora-bg: radial-gradient(circle at 12% 8%, #e0f2fe 0%, #f8fafc 38%, #eef2ff 72%, #fdf4ff 100%);
+    --glass: rgba(255, 255, 255, 0.78);
+    --glass-strong: rgba(255, 255, 255, 0.92);
+    --border: rgba(15, 23, 42, 0.08);
+    --shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #0071e3;
+    --verified: #047857;
+    --calibrated: #1d4ed8;
+    --estimate: #7c3aed;
+    --low: #b45309;
+    --rejected: #b91c1c;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", sans-serif; }
+  body { margin: 0; min-height: 100vh; background: var(--aurora-bg); color: var(--text); display: flex; }
+  aside.sidebar {
+    width: 288px; background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    border-right: 1px solid var(--border); padding: 18px 14px; display: flex; flex-direction: column; gap: 8px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .brand { padding: 10px 12px; border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--border); box-shadow: var(--shadow); }
+  .brand h1 { margin: 0; font-size: 16px; letter-spacing: -0.02em; }
+  .brand p { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+  .nav-btn {
+    width: 100%; text-align: left; display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+    border-radius: 12px; border: 1px solid transparent; background: transparent; cursor: pointer; transition: all .16s ease;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.75); border-color: var(--border); }
+  .nav-btn.active { background: #ffffff; border-color: rgba(0,113,227,0.28); box-shadow: 0 6px 18px rgba(0,113,227,0.10); }
+  .nav-idx { font-size: 11px; font-weight: 800; color: var(--accent); background: #eff6ff; padding: 3px 6px; border-radius: 7px; }
+  .nav-btn strong { display: block; font-size: 12.5px; color: var(--text); }
+  .nav-btn small { display: block; font-size: 10.5px; color: var(--muted); }
+  main.stage { flex: 1; padding: 22px 26px; overflow-y: auto; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px; }
+  .badge-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800;
+    padding: 4px 10px; border-radius: 999px; letter-spacing: 0.03em; border: 1px solid transparent;
+  }
+  .badge.verified { background: #d1fae5; color: var(--verified); border-color: #6ee7b7; }
+  .badge.calibrated { background: #dbeafe; color: var(--calibrated); border-color: #93c5fd; }
+  .badge.estimate { background: #ede9fe; color: var(--estimate); border-color: #c4b5fd; }
+  .badge.low { background: #fef3c7; color: var(--low); border-color: #fcd34d; }
+  .badge.rejected { background: #fee2e2; color: var(--rejected); border-color: #fca5a5; }
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn .18s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+  .card {
+    background: var(--glass); backdrop-filter: blur(20px); border: 1px solid var(--border);
+    border-radius: 18px; padding: 16px; box-shadow: var(--shadow);
+  }
+  .span-4 { grid-column: span 4; } .span-6 { grid-column: span 6; } .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
+  @media (max-width: 1100px) { .span-4, .span-6, .span-8 { grid-column: span 12; } }
+  .card h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  .kpi { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin: 4px 0; }
+  .sub { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  label { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; margin: 7px 0 3px; }
+  input, select, textarea {
+    width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #cbd5e1;
+    background: rgba(255,255,255,0.92); font-size: 12.5px; color: var(--text);
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px;
+    border-radius: 10px; border: 1px solid #cbd5e1; background: #ffffff; color: var(--text);
+    font-size: 12.5px; font-weight: 700; cursor: pointer; margin-top: 8px;
+  }
+  .btn.primary { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 700; font-size: 11px; text-transform: uppercase; }
+  .canvas-box { background: #0f172a; border-radius: 14px; overflow: hidden; position: relative; min-height: 360px; }
+  .canvas-box canvas { width: 100%; height: 380px; display: block; }
+  .layer-toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .layer-toggles label { display: inline-flex; align-items: center; gap: 4px; margin: 0; background: #fff; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; }
+  .layer-toggles input { width: auto; }
+  pre.mono { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 12px; font-size: 11.5px; overflow: auto; max-height: 280px; }
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <h1>HeightVision AI Lab</h1>
+    <p>Phase 05 · v0.5.0-experimental<br/>Apple Aurora White · Local-First</p>
+  </div>
+  <button class="nav-btn active" data-page="gt_capture"><span class="nav-idx">01</span><span><strong>Ground Truth 数据采集</strong><small>Ground Truth Capture</small></span></button>
+<button class="nav-btn" data-page="annotation"><span class="nav-idx">02</span><span><strong>人体关键点标注</strong><small>Keypoint Annotation</small></span></button>
+<button class="nav-btn" data-page="iaa_analysis"><span class="nav-idx">03</span><span><strong>标注一致性分析</strong><small>IAA & Arbitration</small></span></button>
+<button class="nav-btn" data-page="calibration"><span class="nav-idx">04</span><span><strong>相机标定</strong><small>Camera Calibration</small></span></button>
+<button class="nav-btn" data-page="mode_a"><span class="nav-idx">05</span><span><strong>Mode A 物理标定测量</strong><small>Mode A Calibrated</small></span></button>
+<button class="nav-btn" data-page="mode_b"><span class="nav-idx">06</span><span><strong>Mode B AI 视觉估算</strong><small>Mode B AI Estimate</small></span></button>
+<button class="nav-btn" data-page="mode_c"><span class="nav-idx">07</span><span><strong>Mode C 多视角测量</strong><small>Mode C Multi-View</small></span></button>
+<button class="nav-btn" data-page="quality_analysis"><span class="nav-idx">08</span><span><strong>测量质量分析</strong><small>Quality & Reliability</small></span></button>
+<button class="nav-btn" data-page="experiment_data"><span class="nav-idx">09</span><span><strong>实验数据管理</strong><small>Experiment Data</small></span></button>
+<button class="nav-btn" data-page="report_export"><span class="nav-idx">10</span><span><strong>测量报告导出</strong><small>Report Export</small></span></button>
+</aside>
+<main class="stage">
+  <div class="topbar">
+    <div>
+      <h2 id="pageTitle" style="margin:0;font-size:20px;">01 · Ground Truth 数据采集</h2>
+      <div class="sub">严格分离物理标定测量与 AI 视觉估算 · 100% 本地离线默认隐私保护</div>
+    </div>
+    <div class="badge-strip">
+      <span class="badge verified">VERIFIED MEASUREMENT</span>
+      <span class="badge calibrated">CALIBRATED MEASUREMENT</span>
+      <span class="badge estimate">AI ESTIMATE</span>
+      <span class="badge low">LOW CONFIDENCE</span>
+      <span class="badge rejected">REJECTED</span>
+    </div>
+  </div>
+
+  <!-- Page 1: Ground Truth Capture -->
+  <section id="page-gt_capture" class="page active">
+    <div class="bento">
+      <div class="card span-4">
+        <h3>匿名受试者注册 <span class="badge verified">P0 Privacy</span></h3>
+        <div class="sub">自动生成脱敏随机 ID，严禁包含姓名、手机号、邮箱或本地路径。</div>
+        <label>当前匿名受试者 ID</label>
+        <input id="gtSubjectId" readonly value="hv_subj_pending" />
+        <button class="btn primary" id="genSubjBtn">生成新匿名 ID</button>
+        <label>知情同意状态</label>
+        <select id="gtConsent">
+          <option value="informed_written_consent">informed_written_consent（已签署书面同意）</option>
+          <option value="pending_consent_do_not_use">pending_consent_do_not_use（待签-禁止使用）</option>
+          <option value="withdrawn_delete_immediately">withdrawn_delete_immediately（已撤回-立即删除）</option>
+        </select>
+      </div>
+      <div class="card span-4">
+        <h3>物理身高尺重复测量质控</h3>
+        <div class="sub">输入 2–3 次独立身高尺读数（cm），自动核验重复偏差 ≤ 0.8 cm（禁止模型反填）。</div>
+        <label>测量仪器型号 & 校准状态</label>
+        <input id="gtInstrument" value="Seca_213_Stadiometer" />
+        <label>重复读数（逗号分隔，如 172.4, 172.6, 172.5）</label>
+        <input id="gtReadings" value="172.4, 172.6, 172.5" />
+        <button class="btn primary" id="qcCalcBtn">执行重复性 QC 校验</button>
+        <div id="gtQcOut" class="sub" style="margin-top:8px;font-weight:700;"></div>
+      </div>
+      <div class="card span-4">
+        <h3>Domain 2 真实样本状态</h3>
+        <div class="kpi" style="color:var(--low);">n = 0</div>
+        <span class="badge low">WAITING FOR REAL DATA</span>
+        <p class="sub" style="margin-top:8px;">30–50 人真实采集是后续现场采集目标，绝不用合成数据冒充实拍 Mode A 精度。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 2: Keypoint Annotation -->
+  <section id="page-annotation" class="page">
+    <div class="bento">
+      <div class="card span-12">
+        <h3>17 点位人体关键边界标注协议 <span class="badge calibrated">P1 Zero-Fabrication</span></h3>
+        <p class="sub">明确区分：<strong>真实解剖学头顶 (anatomical_head_top)</strong> vs <strong>可见头发最高点 (visible_hair_apex)</strong> vs 遮挡不可确定；以及 <strong>足跟 / 脚尖 / 鞋底边界 / 地面接触点</strong> vs <strong>脚踝</strong>（严禁将脚踝直接当作脚底）。可打开独立全屏精密标注器（含 6× 高清放大镜、撤销/重做、localStorage 自动保存与双人冲突可视化）。</p>
+        <table>
+          <thead><tr><th>边界分组</th><th>强制标准关键点</th><th>不可见规则</th></tr></thead>
+          <tbody>
+            <tr><td>头部边界</td><td>anatomical_head_top, visible_hair_apex, head_top, left_ear, right_ear</td><td>遮挡/裁切强制 x=null, y=null</td></tr>
+            <tr><td>足部与接地</td><td>left_heel, right_heel, left_toe, right_toe, left_outsole_edge, right_outsole_edge, ground_contact</td><td>严禁以脚踝替代脚底</td></tr>
+            <tr><td>下肢参考骨骼</td><td>left_ankle, right_ankle, left_knee, right_knee, left_hip, right_hip</td><td>仅作生物力学与膝下遮挡核验</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 3: IAA Analysis -->
+  <section id="page-iaa_analysis" class="page">
+    <div class="bento">
+      <div class="card span-6">
+        <h3>双人独立标注一致性（IAA）实时对比</h3>
+        <label>标注员 A JSON</label><input type="file" id="iaaFileA" accept=".json" />
+        <label>标注员 B JSON</label><input type="file" id="iaaFileB" accept=".json" />
+        <label>分歧仲裁阈值 (px)</label><input id="iaaThresh" type="number" value="8" />
+        <button class="btn primary" id="runIaaBtn">计算欧氏偏差、P50/P90/P95 与冲突清单</button>
+      </div>
+      <div class="card span-6">
+        <h3>一致性统计与第三方仲裁队列</h3>
+        <pre id="iaaOut" class="mono">请载入两名独立标注员导出的 JSON 文件以执行实时 IAA 一致性审计。</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 4: Camera Calibration -->
+  <section id="page-calibration" class="page">
+    <div class="bento">
+      <div class="card span-12">
+        <h3>4 类物理参照物几何约束矩阵 <span class="badge calibrated">P3 Strict Geometry</span></h3>
+        <table>
+          <thead><tr><th>参照物类别</th><th>物理定义</th><th>允许反推相机离地高度？</th><th>跨深度单应性</th></tr></thead>
+          <tbody>
+            <tr><td><code>grounded_known_size</code></td><td>位于验证平地且实测尺寸已知（标尺/落地ArUco）</td><td>允许（需满足接地置信度 ≥ 0.60）</td><td>仅限共面；异深度须走 Criminisi 地平面几何</td></tr>
+            <tr><td><code>suspended_reference</code></td><td>悬浮 A4 / 手持卡片 / 悬挂棋盘格</td><td><strong>严格禁止</strong>（防止 Bug #1 物理错误）</td><td>禁止直接当接地平面</td></tr>
+            <tr><td><code>different_depth_plane</code></td><td>人物与参照物深度差 &gt; 8%</td><td>视接地状态而定</td><td><strong>严格禁止</strong>简单像素比例换算</td></tr>
+            <tr><td><code>unverified_size</code></td><td>尺寸未知或未确认（scale_confirmed=False）</td><td><strong>严格禁止</strong></td><td>降级 Mode B 或安全拒识</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 5: Mode A Calibrated Measurement -->
+  <section id="page-mode_a" class="page">
+    <div class="bento">
+      <div class="card span-8">
+        <h3>Mode A 多层可视化测量工作台 <span id="modeABadge" class="badge calibrated">CALIBRATED MEASUREMENT</span></h3>
+        <div class="layer-toggles">
+          <label><input type="checkbox" class="ly" data-layer="raw" checked />原始图片</label>
+          <label><input type="checkbox" class="ly" data-layer="bbox" checked />检测框</label>
+          <label><input type="checkbox" class="ly" data-layer="mask" checked />分割轮廓</label>
+          <label><input type="checkbox" class="ly" data-layer="head" checked />头顶定位</label>
+          <label><input type="checkbox" class="ly" data-layer="foot" checked />足跟/脚尖</label>
+          <label><input type="checkbox" class="ly" data-layer="ref" checked />参照物</label>
+          <label><input type="checkbox" class="ly" data-layer="guide" checked />测量辅助线</label>
+        </div>
+        <div class="canvas-box"><canvas id="measureCanvas" width="760" height="380"></canvas></div>
+        <div style="display:flex;gap:10px;margin-top:8px;">
+          <input type="file" id="modeAImgInput" accept="image/*" />
+          <input type="file" id="modeAJsonInput" accept=".json" />
+        </div>
+      </div>
+      <div class="card span-4">
+        <h3>Mode A 测量与 11 项审计输出</h3>
+        <div class="kpi" id="modeAHeight">-- cm</div>
+        <div class="sub" id="modeACI">95% 置信区间：-- | 可靠性：--</div>
+        <pre id="modeADetail" class="mono" style="margin-top:10px;">载入本地图片与管线输出 JSON 即可渲染全部 7 个独立图层（默认示例为合成标定几何演示）。</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 6: Mode B AI Estimate -->
+  <section id="page-mode_b" class="page">
+    <div class="bento">
+      <div class="card span-6">
+        <h3>Mode B 无参照物 AI 视觉估算 <span class="badge estimate">AI ESTIMATE</span></h3>
+        <p class="sub"><strong>科学声明</strong>：Mode B 基于人体异速比例先验与贝叶斯收缩估算，<strong>不是物理标定测量</strong>，严禁包装为 VERIFIED MEASUREMENT。内置儿童/非典型头身比 OOD 自动护栏（触发时降级为 <code>LOW CONFIDENCE</code>）。</p>
+        <div id="modeBSummary" class="sub"></div>
+      </div>
+      <div class="card span-6">
+        <h3>Mode B 可靠性校准曲线（Nominal vs Empirical Coverage）</h3>
+        <pre id="modeBCurve" class="mono"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 7: Mode C Multi-View -->
+  <section id="page-mode_c" class="page">
+    <div class="bento">
+      <div class="card span-12">
+        <h3>Mode C 多视角三维测量与同步/盲区审计 <span class="badge calibrated">CALIBRATED MEASUREMENT</span></h3>
+        <p class="sub">纯 NumPy 解析雅可比 Huber-LM Bundle Adjustment；强制拒识无尺度 SfM；新增 <strong>Phase 05 双目共极线水平位移盲区（mv08）检测</strong>、跨视角动态姿态变化拦截与每视角质量评分。</p>
+        <pre id="modeCSummary" class="mono"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 8: Quality Analysis -->
+  <section id="page-quality_analysis" class="page">
+    <div class="bento">
+      <div class="card span-12">
+        <h3>8 维可靠性评估、安全拒识与选择性风险-覆盖曲线（AURC）</h3>
+        <p class="sub">坚持“宁可安全拒识，绝不输出伪精确身高”：膝下遮挡、画面裁切、非直立姿态、悬浮参照物深度矛盾与无尺度 SfM 均强制返回 <span class="badge rejected">REJECTED</span>。</p>
+        <pre id="qualitySummary" class="mono"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 9: Experiment Data Manager -->
+  <section id="page-experiment_data" class="page">
+    <div class="bento">
+      <div class="card span-12">
+        <h3>五大独立评测域治理总览（严禁混算跨域总 MAE）</h3>
+        <table id="fiveDomainTable">
+          <thead><tr><th>评测域</th><th>状态</th><th>样本数</th><th>成功/拒识</th><th>MAE (cm)</th><th>RMSE (cm)</th><th>95% 覆盖率</th><th>AURC</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Page 10: Report Export -->
+  <section id="page-report_export" class="page">
+    <div class="bento">
+      <div class="card span-12">
+        <h3>可复现审计报告导出（含 Commit / 数据集版本 / 权重 SHA-256）</h3>
+        <button class="btn primary" id="downloadAuditJson">导出完整审计 JSON</button>
+        <button class="btn" id="printReportBtn">打印 / 另存 PDF 报告</button>
+        <pre id="provenanceBox" class="mono" style="margin-top:12px;"></pre>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+const SUMMARY = {"evaluation_protocol": "Phase05_Five_Domain_Isolated_v1", "cross_domain_mae_pooled": false, "cross_domain_policy": "五大评测域严格独立统计，严禁混合计算跨域总 MAE/RMSE；严禁删除高误差样本或隐藏拒识率；Domain 2 在采集真实身高尺真值前保持 n=0 (WAITING_FOR_REAL_DATA)。", "provenance": {"evaluated_at_utc": "2026-12-29T09:41:19.013054+00:00", "dataset_version": "hv_phase05_v0.5.0", "git_commit": "9f05e62", "git_branch": "phase05-real-world-validation", "model_weights_sha256": {}, "runtime_environment": {"os": "Windows", "os_release": "11", "python_version": "3.12.7", "numpy_version": "2.5.4", "pytorch_version": null, "cuda_available": false, "gpu_name": null, "opencv_version": "5.0.0", "onnxruntime_version": null, "onnxruntime_providers": []}}, "domains": {"Domain_1_Synthetic_3D": {"domain": "Domain_1_Synthetic_3D", "status": "EVALUATED", "total_samples": 23, "measured_count": 17, "rejected_count": 6, "success_rate": 0.7391, "rejection_rate": 0.2609, "mae_cm": 2.218, "rmse_cm": 3.073, "median_ae_cm": 1.77, "p90_error_cm": 3.742, "p95_error_cm": 5.35, "mean_bias_cm": -2.146, "interval_95_coverage_rate": 0.9412, "mean_interval_width_cm": 10.44, "median_interval_width_cm": 8.01, "rejection_reasons": {"feet_cropped_at_bottom_border": 2, "head_cropped_at_top_border;feet_cropped_at_bottom_border": 1, "floating_feet_or_non_floor_contact_contradiction": 1, "below_knee_occlusion_ground_contact_invisible": 1, "non_standing_posture(sitting)": 1}, "bootstrap_ci95": {"n": 17, "n_bootstrap": 500, "sufficient_for_ci": true, "mae_ci95_cm": [1.357, 3.269], "rmse_ci95_cm": [1.628, 4.53], "bias_ci95_cm": [-3.248, -1.248]}, "selective_risk_curve": {"measured_n": 17, "aurc_mae_cm": 2.238, "full_coverage_mae_cm": 2.218, "risk_reduction_at_60pct_cm": 0.189, "points": [{"target_coverage": 0.2, "actual_coverage": 0.2353, "samples_retained": 4, "confidence_threshold": 0.22, "selective_mae_cm": 2.42, "selective_rmse_cm": 2.679}, {"target_coverage": 0.4, "actual_coverage": 0.4118, "samples_retained": 7, "confidence_threshold": 0.22, "selective_mae_cm": 2.17, "selective_rmse_cm": 2.439}, {"target_coverage": 0.6, "actual_coverage": 0.6471, "samples_retained": 11, "confidence_threshold": 0.22, "selective_mae_cm": 2.029, "selective_rmse_cm": 2.325}, {"target_coverage": 0.8, "actual_coverage": 0.8235, "samples_retained": 14, "confidence_threshold": 0.22, "selective_mae_cm": 2.57, "selective_rmse_cm": 3.373}, {"target_coverage": 1.0, "actual_coverage": 1.0, "samples_retained": 17, "confidence_threshold": 0.22, "selective_mae_cm": 2.218, "selective_rmse_cm": 3.073}]}, "by_difficult_scenario": {"t01_frontal_standing_ruler": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 1.8, "rmse_cm": 1.8, "median_ae_cm": 1.8, "p90_error_cm": 1.8, "p95_error_cm": 1.8, "max_error_cm": 1.8, "mean_signed_bias_cm": -1.8, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 6.0, "median_interval_width_cm": 6.0, "max_interval_width_cm": 6.0, "anomalous_wide_interval_count": 0}, "t02_side_standing_ruler": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 4.3, "rmse_cm": 4.3, "median_ae_cm": 4.3, "p90_error_cm": 4.3, "p95_error_cm": 4.3, "max_error_cm": 4.3, "mean_signed_bias_cm": -4.3, "interval_coverage_rate": 0.0, "mean_interval_width_cm": 7.67, "median_interval_width_cm": 7.67, "max_interval_width_cm": 7.67, "anomalous_wide_interval_count": 0}, "t03_oblique_standing_a4": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 2.32, "rmse_cm": 2.32, "median_ae_cm": 2.32, "p90_error_cm": 2.32, "p95_error_cm": 2.32, "max_error_cm": 2.32, "mean_signed_bias_cm": -2.32, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 13.55, "median_interval_width_cm": 13.55, "max_interval_width_cm": 13.55, "anomalous_wide_interval_count": 0}, "t04_far_distance_ruler": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 1.26, "rmse_cm": 1.26, "median_ae_cm": 1.26, "p90_error_cm": 1.26, "p95_error_cm": 1.26, "max_error_cm": 1.26, "mean_signed_bias_cm": -1.26, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 8.01, "median_interval_width_cm": 8.01, "max_interval_width_cm": 8.01, "anomalous_wide_interval_count": 0}, "t05_near_distance_ruler": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"feet_cropped_at_bottom_border": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "t06_multiperson_diff_depth": {"total_labeled_samples": 2, "count": 2, "measured_count": 2, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 0.405, "rmse_cm": 0.407, "median_ae_cm": 0.405, "p90_error_cm": 0.433, "p95_error_cm": 0.436, "max_error_cm": 0.44, "mean_signed_bias_cm": 0.035, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 13.54, "median_interval_width_cm": 13.54, "max_interval_width_cm": 14.03, "anomalous_wide_interval_count": 0}, "t07_partial_occlusion": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"below_knee_occlusion_ground_contact_invisible": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "t08_true_head_cropped_y0": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"head_cropped_at_top_border;feet_cropped_at_bottom_border": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "t09_true_feet_cropped_bottom": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"feet_cropped_at_bottom_border": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "t10_complex_background": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 3.17, "rmse_cm": 3.17, "median_ae_cm": 3.17, "p90_error_cm": 3.17, "p95_error_cm": 3.17, "max_error_cm": 3.17, "mean_signed_bias_cm": -3.17, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 8.35, "median_interval_width_cm": 8.35, "max_interval_width_cm": 8.35, "anomalous_wide_interval_count": 0}, "t11_low_light": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 1.77, "rmse_cm": 1.77, "median_ae_cm": 1.77, "p90_error_cm": 1.77, "p95_error_cm": 1.77, "max_error_cm": 1.77, "mean_signed_bias_cm": -1.77, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 5.91, "median_interval_width_cm": 5.91, "max_interval_width_cm": 5.91, "anomalous_wide_interval_count": 0}, "t12_motion_blur_only": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 3.37, "rmse_cm": 3.37, "median_ae_cm": 3.37, "p90_error_cm": 3.37, "p95_error_cm": 3.37, "max_error_cm": 3.37, "mean_signed_bias_cm": -3.37, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 7.56, "median_interval_width_cm": 7.56, "max_interval_width_cm": 7.56, "anomalous_wide_interval_count": 0}, "t13a_pitch_only_11deg": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 1.82, "rmse_cm": 1.82, "median_ae_cm": 1.82, "p90_error_cm": 1.82, "p95_error_cm": 1.82, "max_error_cm": 1.82, "mean_signed_bias_cm": -1.82, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 6.37, "median_interval_width_cm": 6.37, "max_interval_width_cm": 6.37, "anomalous_wide_interval_count": 0}, "t13b_roll_only_6deg": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 2.37, "rmse_cm": 2.37, "median_ae_cm": 2.37, "p90_error_cm": 2.37, "p95_error_cm": 2.37, "max_error_cm": 2.37, "mean_signed_bias_cm": -2.37, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 7.34, "median_interval_width_cm": 7.34, "max_interval_width_cm": 7.34, "anomalous_wide_interval_count": 0}, "t13c_pitch_11deg_roll_4deg": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 1.74, "rmse_cm": 1.74, "median_ae_cm": 1.74, "p90_error_cm": 1.74, "p95_error_cm": 1.74, "max_error_cm": 1.74, "mean_signed_bias_cm": -1.74, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 6.39, "median_interval_width_cm": 6.39, "max_interval_width_cm": 6.39, "anomalous_wide_interval_count": 0}, "t14_ref_checkerboard": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 1.44, "rmse_cm": 1.44, "median_ae_cm": 1.44, "p90_error_cm": 1.44, "p95_error_cm": 1.44, "max_error_cm": 1.44, "mean_signed_bias_cm": -1.44, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 12.58, "median_interval_width_cm": 12.58, "max_interval_width_cm": 12.58, "anomalous_wide_interval_count": 0}, "t14_ref_doorframe": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 0.9, "rmse_cm": 0.9, "median_ae_cm": 0.9, "p90_error_cm": 0.9, "p95_error_cm": 0.9, "max_error_cm": 0.9, "mean_signed_bias_cm": -0.9, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 10.23, "median_interval_width_cm": 10.23, "max_interval_width_cm": 10.23, "anomalous_wide_interval_count": 0}, "t15_suspended_a4_unknown_elev": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 9.55, "rmse_cm": 9.55, "median_ae_cm": 9.55, "p90_error_cm": 9.55, "p95_error_cm": 9.55, "max_error_cm": 9.55, "mean_signed_bias_cm": -9.55, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 30.5, "median_interval_width_cm": 30.5, "max_interval_width_cm": 30.5, "anomalous_wide_interval_count": 1}, "t16_diff_depth_ground": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 0.17, "rmse_cm": 0.17, "median_ae_cm": 0.17, "p90_error_cm": 0.17, "p95_error_cm": 0.17, "max_error_cm": 0.17, "mean_signed_bias_cm": 0.17, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 14.14, "median_interval_width_cm": 14.14, "max_interval_width_cm": 14.14, "anomalous_wide_interval_count": 0}, "t17_floating_feet_intact_head": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"floating_feet_or_non_floor_contact_contradiction": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "t_groupB_edge_cropped_person": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 0.92, "rmse_cm": 0.92, "median_ae_cm": 0.92, "p90_error_cm": 0.92, "p95_error_cm": 0.92, "max_error_cm": 0.92, "mean_signed_bias_cm": -0.92, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 5.81, "median_interval_width_cm": 5.81, "max_interval_width_cm": 5.81, "anomalous_wide_interval_count": 0}, "t_groupE_non_standing_posture": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"non_standing_posture(sitting)": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}}, "integrity_audit": {"total_records": 23, "unique_image_person_pairs": 23, "duplicate_records": [], "has_duplicates": false, "cross_split_person_leakage": {}, "has_person_leakage": false, "splits_present": ["test"], "domains_present": ["calibrated_3d_pinhole_projection"]}}, "Domain_2_Real_World_Mode_A": {"domain": "Domain_2_Real_World_Mode_A", "status": "WAITING_FOR_REAL_DATA", "total_samples": 0, "measured_count": 0, "rejected_count": 0, "success_rate": null, "rejection_rate": null, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "mean_bias_cm": null, "interval_95_coverage_rate": null, "mean_interval_width_cm": null, "rejection_reasons": {}, "bootstrap_ci95": {"n": 0, "sufficient_for_ci": false, "mae_ci95_cm": null, "rmse_ci95_cm": null, "bias_ci95_cm": null}, "selective_risk_curve": {"measured_n": 0, "aurc_mae_cm": null, "points": []}, "by_difficult_scenario": {}, "integrity_audit": {"total_records": 0, "unique_image_person_pairs": 0, "duplicate_records": [], "has_duplicates": false, "cross_split_person_leakage": {}, "has_person_leakage": false, "splits_present": [], "domains_present": []}}, "Domain_3_Real_World_Mode_B": {"domain": "Domain_3_Real_World_Mode_B", "status": "EVALUATED", "total_samples": 21, "measured_count": 19, "rejected_count": 2, "success_rate": 0.9048, "rejection_rate": 0.0952, "mae_cm": 6.866, "rmse_cm": 9.284, "median_ae_cm": 5.01, "p90_error_cm": 14.554, "p95_error_cm": 17.924, "mean_bias_cm": -0.012, "interval_95_coverage_rate": 0.9474, "mean_interval_width_cm": 39.94, "median_interval_width_cm": 41.96, "rejection_reasons": {"feet_cropped_at_bottom_border": 1, "head_cropped_at_top_border": 1}, "bootstrap_ci95": {"n": 19, "n_bootstrap": 500, "sufficient_for_ci": true, "mae_ci95_cm": [4.215, 10.019], "rmse_ci95_cm": [5.761, 12.607], "bias_ci95_cm": [-4.17, 4.252]}, "selective_risk_curve": {"measured_n": 19, "aurc_mae_cm": 7.419, "full_coverage_mae_cm": 6.866, "risk_reduction_at_60pct_cm": 0.615, "points": [{"target_coverage": 0.2, "actual_coverage": 0.2105, "samples_retained": 4, "confidence_threshold": 0.45, "selective_mae_cm": 9.205, "selective_rmse_cm": 10.878}, {"target_coverage": 0.4, "actual_coverage": 0.4211, "samples_retained": 8, "confidence_threshold": 0.45, "selective_mae_cm": 8.416, "selective_rmse_cm": 9.839}, {"target_coverage": 0.6, "actual_coverage": 0.6316, "samples_retained": 12, "confidence_threshold": 0.45, "selective_mae_cm": 6.251, "selective_rmse_cm": 8.137}, {"target_coverage": 0.8, "actual_coverage": 0.8421, "samples_retained": 16, "confidence_threshold": 0.45, "selective_mae_cm": 5.761, "selective_rmse_cm": 7.663}, {"target_coverage": 1.0, "actual_coverage": 1.0, "samples_retained": 19, "confidence_threshold": 0.45, "selective_mae_cm": 6.866, "selective_rmse_cm": 9.284}]}, "by_difficult_scenario": {"real_photo_mode_b": {"total_labeled_samples": 21, "count": 19, "measured_count": 19, "rejected_with_gt_count": 2, "success_measurement_rate": 0.9048, "rejection_rate": 0.0952, "rejection_reasons": {"feet_cropped_at_bottom_border": 1, "head_cropped_at_top_border": 1}, "mae_cm": 6.866, "rmse_cm": 9.284, "median_ae_cm": 5.01, "p90_error_cm": 14.554, "p95_error_cm": 17.924, "max_error_cm": 23.99, "mean_signed_bias_cm": -0.012, "interval_coverage_rate": 0.9474, "mean_interval_width_cm": 39.94, "median_interval_width_cm": 41.96, "max_interval_width_cm": 44.96, "anomalous_wide_interval_count": 15}}, "integrity_audit": {"total_records": 21, "unique_image_person_pairs": 21, "duplicate_records": [], "has_duplicates": false, "cross_split_person_leakage": {}, "has_person_leakage": false, "splits_present": ["test"], "domains_present": ["real_photo"]}}, "Domain_4_Multi_View_Mode_C": {"domain": "Domain_4_Multi_View_Mode_C", "status": "EVALUATED", "total_samples": 10, "measured_count": 6, "rejected_count": 4, "success_rate": 0.6, "rejection_rate": 0.4, "mae_cm": 0.092, "rmse_cm": 0.148, "median_ae_cm": 0.04, "p90_error_cm": 0.235, "p95_error_cm": 0.283, "mean_bias_cm": 0.092, "interval_95_coverage_rate": 1.0, "mean_interval_width_cm": 3.45, "median_interval_width_cm": 3.57, "rejection_reasons": {"missing_absolute_metric_scale_sfm_rejected": 1, "two_view_unsynced_epipolar_plane_blind_spot": 1, "multiview_sync_motion_or_calibration_residual_excessive": 1, "multiview_dynamic_pose_change_detected": 1}, "bootstrap_ci95": {"n": 6, "n_bootstrap": 500, "sufficient_for_ci": true, "mae_ci95_cm": [0.013, 0.198], "rmse_ci95_cm": [0.024, 0.241], "bias_ci95_cm": [0.013, 0.198]}, "selective_risk_curve": {"measured_n": 6, "aurc_mae_cm": 0.033, "full_coverage_mae_cm": 0.092, "risk_reduction_at_60pct_cm": 0.045, "points": [{"target_coverage": 0.2, "actual_coverage": 0.3333, "samples_retained": 2, "confidence_threshold": 0.96, "selective_mae_cm": 0.0, "selective_rmse_cm": 0.0}, {"target_coverage": 0.4, "actual_coverage": 0.5, "samples_retained": 3, "confidence_threshold": 0.9437, "selective_mae_cm": 0.017, "selective_rmse_cm": 0.029}, {"target_coverage": 0.6, "actual_coverage": 0.6667, "samples_retained": 4, "confidence_threshold": 0.9336, "selective_mae_cm": 0.047, "selective_rmse_cm": 0.074}, {"target_coverage": 0.8, "actual_coverage": 0.8333, "samples_retained": 5, "confidence_threshold": 0.9308, "selective_mae_cm": 0.044, "selective_rmse_cm": 0.068}, {"target_coverage": 1.0, "actual_coverage": 1.0, "samples_retained": 6, "confidence_threshold": 0.9275, "selective_mae_cm": 0.092, "selective_rmse_cm": 0.148}]}, "by_difficult_scenario": {"calibrated_synced_2view": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 0.05, "rmse_cm": 0.05, "median_ae_cm": 0.05, "p90_error_cm": 0.05, "p95_error_cm": 0.05, "max_error_cm": 0.05, "mean_signed_bias_cm": 0.05, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 3.42, "median_interval_width_cm": 3.42, "max_interval_width_cm": 3.42, "anomalous_wide_interval_count": 0}, "calibrated_synced_3view": {"total_labeled_samples": 4, "count": 4, "measured_count": 4, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 0.125, "rmse_cm": 0.18, "median_ae_cm": 0.085, "p90_error_cm": 0.273, "p95_error_cm": 0.302, "max_error_cm": 0.33, "mean_signed_bias_cm": 0.125, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 3.59, "median_interval_width_cm": 3.76, "max_interval_width_cm": 3.89, "anomalous_wide_interval_count": 0}, "dynamic_pose_change": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"multiview_dynamic_pose_change_detected": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "outlier_view_auto_dropped": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 0.0, "rmse_cm": 0.0, "median_ae_cm": 0.0, "p90_error_cm": 0.0, "p95_error_cm": 0.0, "max_error_cm": 0.0, "mean_signed_bias_cm": 0.0, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 2.94, "median_interval_width_cm": 2.94, "max_interval_width_cm": 2.94, "anomalous_wide_interval_count": 0}, "tri_view_async_motion": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"multiview_sync_motion_or_calibration_residual_excessive": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "two_view_unsynced_epipolar": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"two_view_unsynced_epipolar_plane_blind_spot": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "unscaled_sfm_rejected": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"missing_absolute_metric_scale_sfm_rejected": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}}, "integrity_audit": {"total_records": 10, "unique_image_person_pairs": 10, "duplicate_records": [], "has_duplicates": false, "cross_split_person_leakage": {}, "has_person_leakage": false, "splits_present": ["test"], "domains_present": ["multiview_3d"]}}, "Domain_5_Occlusion_and_Difficult_Poses": {"domain": "Domain_5_Occlusion_and_Difficult_Poses", "status": "EVALUATED", "total_samples": 6, "measured_count": 1, "rejected_count": 5, "success_rate": 0.1667, "rejection_rate": 0.8333, "mae_cm": 0.92, "rmse_cm": 0.92, "median_ae_cm": 0.92, "p90_error_cm": 0.92, "p95_error_cm": 0.92, "mean_bias_cm": -0.92, "interval_95_coverage_rate": 1.0, "mean_interval_width_cm": 5.81, "median_interval_width_cm": 5.81, "rejection_reasons": {"head_cropped_at_top_border;feet_cropped_at_bottom_border": 1, "feet_cropped_at_bottom_border": 1, "floating_feet_or_non_floor_contact_contradiction": 1, "below_knee_occlusion_ground_contact_invisible": 1, "non_standing_posture(sitting)": 1}, "bootstrap_ci95": {"n": 1, "sufficient_for_ci": false, "mae_ci95_cm": null, "rmse_ci95_cm": null, "bias_ci95_cm": null}, "selective_risk_curve": {"measured_n": 1, "aurc_mae_cm": 0.92, "full_coverage_mae_cm": 0.92, "risk_reduction_at_60pct_cm": -0.0, "points": [{"target_coverage": 0.2, "actual_coverage": 1.0, "samples_retained": 1, "confidence_threshold": 0.22, "selective_mae_cm": 0.92, "selective_rmse_cm": 0.92}, {"target_coverage": 0.4, "actual_coverage": 1.0, "samples_retained": 1, "confidence_threshold": 0.22, "selective_mae_cm": 0.92, "selective_rmse_cm": 0.92}, {"target_coverage": 0.6, "actual_coverage": 1.0, "samples_retained": 1, "confidence_threshold": 0.22, "selective_mae_cm": 0.92, "selective_rmse_cm": 0.92}, {"target_coverage": 0.8, "actual_coverage": 1.0, "samples_retained": 1, "confidence_threshold": 0.22, "selective_mae_cm": 0.92, "selective_rmse_cm": 0.92}, {"target_coverage": 1.0, "actual_coverage": 1.0, "samples_retained": 1, "confidence_threshold": 0.22, "selective_mae_cm": 0.92, "selective_rmse_cm": 0.92}]}, "by_difficult_scenario": {"t07_partial_occlusion": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"below_knee_occlusion_ground_contact_invisible": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "t08_true_head_cropped_y0": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"head_cropped_at_top_border;feet_cropped_at_bottom_border": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "t09_true_feet_cropped_bottom": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"feet_cropped_at_bottom_border": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "t17_floating_feet_intact_head": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"floating_feet_or_non_floor_contact_contradiction": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}, "t_groupB_edge_cropped_person": {"total_labeled_samples": 1, "count": 1, "measured_count": 1, "rejected_with_gt_count": 0, "success_measurement_rate": 1.0, "rejection_rate": 0.0, "rejection_reasons": {}, "mae_cm": 0.92, "rmse_cm": 0.92, "median_ae_cm": 0.92, "p90_error_cm": 0.92, "p95_error_cm": 0.92, "max_error_cm": 0.92, "mean_signed_bias_cm": -0.92, "interval_coverage_rate": 1.0, "mean_interval_width_cm": 5.81, "median_interval_width_cm": 5.81, "max_interval_width_cm": 5.81, "anomalous_wide_interval_count": 0}, "t_groupE_non_standing_posture": {"total_labeled_samples": 1, "count": 0, "measured_count": 0, "rejected_with_gt_count": 1, "success_measurement_rate": 0.0, "rejection_rate": 1.0, "rejection_reasons": {"non_standing_posture(sitting)": 1}, "mae_cm": null, "rmse_cm": null, "median_ae_cm": null, "p90_error_cm": null, "p95_error_cm": null, "max_error_cm": null, "mean_signed_bias_cm": null, "interval_coverage_rate": null, "mean_interval_width_cm": null, "median_interval_width_cm": null, "max_interval_width_cm": null, "anomalous_wide_interval_count": 0}}, "integrity_audit": {"total_records": 6, "unique_image_person_pairs": 6, "duplicate_records": [], "has_duplicates": false, "cross_split_person_leakage": {}, "has_person_leakage": false, "splits_present": ["test"], "domains_present": ["calibrated_3d_pinhole_projection"]}}}, "mode_b_calibration_curve": {"count": 19, "unique_persons": 19, "person_id_isolation_verified": true, "method": "normalized_split_conformal_oof", "expected_calibration_error": 0.0268, "curve": [{"nominal_coverage": 0.5, "empirical_coverage": 0.5263, "calibration_gap": 0.0263, "mean_interval_width_cm": 10.85, "median_interval_width_cm": 10.83}, {"nominal_coverage": 0.7, "empirical_coverage": 0.6842, "calibration_gap": -0.0158, "mean_interval_width_cm": 18.93, "median_interval_width_cm": 18.61}, {"nominal_coverage": 0.8, "empirical_coverage": 0.8421, "calibration_gap": 0.0421, "mean_interval_width_cm": 22.36, "median_interval_width_cm": 22.99}, {"nominal_coverage": 0.9, "empirical_coverage": 0.9474, "calibration_gap": 0.0474, "mean_interval_width_cm": 39.94, "median_interval_width_cm": 41.97}, {"nominal_coverage": 0.95, "empirical_coverage": 0.9474, "calibration_gap": -0.0026, "mean_interval_width_cm": 39.94, "median_interval_width_cm": 41.97}], "bootstrap_ci95": {"n": 19, "n_bootstrap": 500, "sufficient_for_bootstrap": true, "small_sample_warning": true, "mae_ci95_cm": [4.215, 10.019], "rmse_ci95_cm": [5.76, 12.608], "bias_ci95_cm": [-4.17, 4.252]}, "is_physical_measurement": false, "statistical_uncertainty_note": "基于 n=19 名独立人物的探索性视觉估算校准曲线（小样本统计不确定性显著，严禁作为物理标定测量依据）。"}, "mode_c_live_case_audits": [{"case_id": "mv01", "condition": "calibrated_synced_3view", "gt_height_cm": 174.0, "status": "measured", "estimated_height_cm": 174.0, "abs_error_cm": 0.0, "rejection_reason": null, "epipolar_blind_spot_risk": false, "dynamic_pose_change_suspected": false, "ba_reprojection_px": 0.0, "per_view_quality_scores": {"cam_0": 0.98, "cam_1": 0.98, "cam_2": 0.98}}, {"case_id": "mv02", "condition": "calibrated_synced_3view", "gt_height_cm": 166.0, "status": "measured", "estimated_height_cm": 166.14, "abs_error_cm": 0.14, "rejection_reason": null, "epipolar_blind_spot_risk": false, "dynamic_pose_change_suspected": false, "ba_reprojection_px": 0.6606, "per_view_quality_scores": {"cam_0": 0.9203, "cam_1": 0.9413, "cam_2": 0.9198}}, {"case_id": "mv03", "condition": "calibrated_synced_3view", "gt_height_cm": 182.0, "status": "measured", "estimated_height_cm": 182.03, "abs_error_cm": 0.03, "rejection_reason": null, "epipolar_blind_spot_risk": false, "dynamic_pose_change_suspected": false, "ba_reprojection_px": 0.7289, "per_view_quality_scores": {"cam_0": 0.9024, "cam_1": 0.9237, "cam_2": 0.939}}, {"case_id": "mv04", "condition": "calibrated_synced_2view", "gt_height_cm": 170.0, "status": "measured", "estimated_height_cm": 170.05, "abs_error_cm": 0.05, "rejection_reason": null, "epipolar_blind_spot_risk": false, "dynamic_pose_change_suspected": false, "ba_reprojection_px": 0.4075, "per_view_quality_scores": {"cam_0": 0.9441, "cam_1": 0.9507}}, {"case_id": "mv05", "condition": "calibrated_synced_3view", "gt_height_cm": 178.0, "status": "measured", "estimated_height_cm": 178.33, "abs_error_cm": 0.33, "rejection_reason": null, "epipolar_blind_spot_risk": false, "dynamic_pose_change_suspected": false, "ba_reprojection_px": 0.8122, "per_view_quality_scores": {"cam_0": 0.9002, "cam_1": 0.9441, "cam_2": 0.9008}}, {"case_id": "mv06_outlier_drop", "condition": "outlier_view_auto_dropped", "gt_height_cm": 175.0, "status": "measured", "estimated_height_cm": 175.0, "abs_error_cm": 0.0, "rejection_reason": null, "epipolar_blind_spot_risk": false, "dynamic_pose_change_suspected": false, "ba_reprojection_px": 0.0, "per_view_quality_scores": {"cam_0": 0.98, "cam_1": 0.98}}, {"case_id": "mv07_unscaled_sfm", "condition": "unscaled_sfm_rejected", "gt_height_cm": 175.0, "status": "rejected", "estimated_height_cm": null, "abs_error_cm": null, "rejection_reason": "missing_absolute_metric_scale_sfm_rejected", "epipolar_blind_spot_risk": false, "dynamic_pose_change_suspected": false, "ba_reprojection_px": 0.0, "per_view_quality_scores": {}}, {"case_id": "mv08_epipolar_blind_spot", "condition": "two_view_unsynced_epipolar", "gt_height_cm": 175.0, "status": "rejected", "estimated_height_cm": null, "abs_error_cm": null, "rejection_reason": "two_view_unsynced_epipolar_plane_blind_spot", "epipolar_blind_spot_risk": true, "dynamic_pose_change_suspected": false, "ba_reprojection_px": 0.0, "per_view_quality_scores": {"cam_L": 0.98, "cam_R": 0.98}}, {"case_id": "mv09_tri_view_async_motion", "condition": "tri_view_async_motion", "gt_height_cm": 175.0, "status": "rejected", "estimated_height_cm": null, "abs_error_cm": null, "rejection_reason": "multiview_sync_motion_or_calibration_residual_excessive", "epipolar_blind_spot_risk": false, "dynamic_pose_change_suspected": false, "ba_reprojection_px": 27.7977, "per_view_quality_scores": {"cam_0": 0.0, "cam_1": 0.7928, "cam_2": 0.8572}}, {"case_id": "mv10_dynamic_pose_change", "condition": "dynamic_pose_change", "gt_height_cm": 175.0, "status": "rejected", "estimated_height_cm": null, "abs_error_cm": null, "rejection_reason": "multiview_dynamic_pose_change_detected", "epipolar_blind_spot_risk": false, "dynamic_pose_change_suspected": true, "ba_reprojection_px": 0.0, "per_view_quality_scores": {"cam_0": 0.98, "cam_1": 0.98, "cam_2": 0.98}}], "local_rtx4060_verification": {"verified_at_utc": "2026-12-29T09:39:05.155914+00:00", "phase": "phase_05", "system_probe": {"api_version": "0.4.0-experimental", "release_version": "0.5.0-experimental", "recommended_tier": "recommended_local_gpu_8gb", "vram_snapshot": {"cuda_available": true, "gpu_name": "NVIDIA GeForce RTX 4060", "total_mb": 8187.5, "free_mb": 7107.0, "used_mb": 1080.5, "torch_allocated_mb": 0.0, "torch_reserved_mb": 0.0, "source": "pytorch_cuda"}, "acceleration": {"pytorch_cuda": true, "compute_capability": [8, 9], "fp16_supported": true, "bf16_supported": true, "onnxruntime_cuda_ep": false, "onnxruntime_providers": [], "tensorrt_available": false, "tensorrt_version": null, "onnxruntime_tensorrt_ep": false}, "scheduler_mode": "AUTO", "offline_mode": true, "default_offline_privacy": true}, "batch_benchmarks": {"batch_1": {"batch_size": 1, "succeeded": 1, "failed_or_recovered": 0, "total_elapsed_ms": 25.28, "throughput_imgs_per_sec": 39.56, "mean_latency_ms": 25.27, "p50_latency_ms": 25.27, "p95_latency_ms": 25.27, "peak_vram_mb": 18.71}, "batch_10": {"batch_size": 10, "succeeded": 10, "failed_or_recovered": 0, "total_elapsed_ms": 25.14, "throughput_imgs_per_sec": 397.77, "mean_latency_ms": 2.5, "p50_latency_ms": 2.37, "p95_latency_ms": 3.29, "peak_vram_mb": 20.59}, "batch_100": {"batch_size": 100, "succeeded": 100, "failed_or_recovered": 0, "total_elapsed_ms": 226.54, "throughput_imgs_per_sec": 441.42, "mean_latency_ms": 2.26, "p50_latency_ms": 2.1, "p95_latency_ms": 3.1, "peak_vram_mb": 20.59}}, "cpu_gpu_parity": {"cuda_available": true, "gpu_name": "NVIDIA GeForce RTX 4060", "fp32_max_abs_diff": 1e-07, "fp16_max_abs_diff": 6.2e-05, "fp32_parity_ok": true, "fp16_parity_ok": true}, "vram_zero_leak_recommended_5cycles": {"cuda_available": true, "gpu_name": "NVIDIA GeForce RTX 4060", "cycles": 5, "simulated_models_mb": [350, 490, 480, 1066, 450], "baseline_allocated_mb": 16.25, "final_allocated_mb": 16.25, "net_vram_drift_mb": 0.0, "zero_leak_verified": true, "cycle_logs": [{"cycle": 1, "concurrent_live_mb": 2852.25, "peak_allocated_mb": 2852.25, "after_unload_mb": 16.25}, {"cycle": 2, "concurrent_live_mb": 2852.25, "peak_allocated_mb": 2852.25, "after_unload_mb": 16.25}, {"cycle": 3, "concurrent_live_mb": 2852.25, "peak_allocated_mb": 2852.25, "after_unload_mb": 16.25}, {"cycle": 4, "concurrent_live_mb": 2852.25, "peak_allocated_mb": 2852.25, "after_unload_mb": 16.25}, {"cycle": 5, "concurrent_live_mb": 2852.25, "peak_allocated_mb": 2852.25, "after_unload_mb": 16.25}]}, "vram_zero_leak_rtmpose_budget_3cycles": {"cuda_available": true, "gpu_name": "NVIDIA GeForce RTX 4060", "cycles": 3, "simulated_models_mb": [350, 480, 1066, 450, 2442], "baseline_allocated_mb": 16.25, "final_allocated_mb": 16.25, "net_vram_drift_mb": 0.0, "zero_leak_verified": true, "cycle_logs": [{"cycle": 1, "concurrent_live_mb": 4804.25, "peak_allocated_mb": 4804.25, "after_unload_mb": 16.25}, {"cycle": 2, "concurrent_live_mb": 4804.25, "peak_allocated_mb": 4804.25, "after_unload_mb": 16.25}, {"cycle": 3, "concurrent_live_mb": 4804.25, "peak_allocated_mb": 4804.25, "after_unload_mb": 16.25}]}, "unload_check": {"unloaded": true, "torch_allocated_before_mb": 16.3, "torch_allocated_after_mb": 16.3, "reclaimed_mb": 0.0, "residual_leak_detected": false}}};
+// Sidebar page navigation
+document.querySelectorAll(".nav-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    const pid = btn.dataset.page;
+    document.getElementById("page-" + pid).classList.add("active");
+    document.getElementById("pageTitle").textContent = btn.querySelector(".nav-idx").textContent + " · " + btn.querySelector("strong").textContent;
+  };
+});
+
+// Page 1: Anonymous ID + Repeatability QC
+document.getElementById("genSubjBtn").onclick = () => {
+  const arr = new Uint8Array(6); crypto.getRandomValues(arr);
+  const hex = Array.from(arr).map(b => b.toString(16).padStart(2, "0")).join("");
+  document.getElementById("gtSubjectId").value = "hv_subj_" + hex;
+};
+document.getElementById("qcCalcBtn").onclick = () => {
+  const vals = document.getElementById("gtReadings").value.split(",").map(s => parseFloat(s.trim())).filter(v => !isNaN(v));
+  if(vals.length < 2){ document.getElementById("gtQcOut").textContent = "至少需要 2 次独立物理测量读数"; return; }
+  const mean = vals.reduce((a,b)=>a+b,0)/vals.length;
+  const spread = Math.max(...vals) - Math.min(...vals);
+  const ok = spread <= 0.8 && mean >= 40 && mean <= 260;
+  document.getElementById("gtQcOut").textContent = `均值=${mean.toFixed(2)}cm | 极差=${spread.toFixed(2)}cm | 状态=${ok ? "PASS (可用于物理真值)" : "ANOMALY (极差超限，需复测)"}`;
+};
+
+// Page 3: Dual-annotator IAA diff
+let iaaA = null, iaaB = null;
+document.getElementById("iaaFileA").onchange = e => e.target.files[0]?.text().then(t => iaaA = JSON.parse(t));
+document.getElementById("iaaFileB").onchange = e => e.target.files[0]?.text().then(t => iaaB = JSON.parse(t));
+document.getElementById("runIaaBtn").onclick = () => {
+  if(!iaaA || !iaaB){ document.getElementById("iaaOut").textContent = "请同时选择标注员 A 和标注员 B 的 JSON 文件。"; return; }
+  const thresh = parseFloat(document.getElementById("iaaThresh").value)||8;
+  const lma = iaaA.landmarks || {}, lmb = iaaB.landmarks || {};
+  const dists = [], conflicts = [];
+  for(const k of Object.keys(lma)){
+    const a = lma[k], b = lmb[k]; if(!b) continue;
+    if(a.visibility==="visible" && b.visibility==="visible" && a.x!=null && b.x!=null){
+      const d = Math.hypot(a.x - b.x, a.y - b.y); dists.push(d);
+      if(d > thresh) conflicts.push({landmark:k, dist_px:+d.toFixed(2), reason:"exceeds_threshold"});
+    } else if(a.visibility !== b.visibility){ conflicts.push({landmark:k, reason:`vis:${a.visibility}_vs_${b.visibility}`}); }
+  }
+  dists.sort((x,y)=>x-y);
+  const pct = p => dists.length ? dists[Math.min(dists.length-1, Math.floor(p*(dists.length-1)))] : null;
+  document.getElementById("iaaOut").textContent = JSON.stringify({
+    paired_visible: dists.length, mean_px: dists.length ? +(dists.reduce((a,b)=>a+b,0)/dists.length).toFixed(2) : null,
+    p50_px: pct(0.5), p90_px: pct(0.9), p95_px: pct(0.95), conflicts
+  }, null, 2);
+};
+
+// Page 5: Interactive 7-layer Mode A Canvas
+const mCanvas = document.getElementById("measureCanvas"), mCtx = mCanvas.getContext("2d");
+let mImg = null;
+let mData = {
+  bbox:[280,55,440,345], head:[360,65], left_heel:[338,336], right_heel:[382,336], left_toe:[330,342], right_toe:[392,342],
+  ref_bbox:[500,200,565,340], height_cm:174.2, ci:[170.1,178.3], badge:"CALIBRATED MEASUREMENT"
+};
+function renderMeasureCanvas(){
+  const on = k => document.querySelector(`.ly[data-layer="${k}"]`)?.checked;
+  mCtx.clearRect(0,0,mCanvas.width,mCanvas.height);
+  mCtx.fillStyle="#0f172a"; mCtx.fillRect(0,0,mCanvas.width,mCanvas.height);
+  if(mImg && on("raw")) mCtx.drawImage(mImg, 0, 0, mCanvas.width, mCanvas.height);
+  const [x1,y1,x2,y2] = mData.bbox;
+  if(on("mask")){ mCtx.fillStyle="rgba(56,189,248,0.22)"; mCtx.fillRect(x1+14,y1+8,(x2-x1)-28,(y2-y1)-10); }
+  if(on("bbox")){ mCtx.strokeStyle="#38bdf8"; mCtx.lineWidth=2; mCtx.strokeRect(x1,y1,x2-x1,y2-y1); }
+  if(on("ref") && mData.ref_bbox){ const [rx1,ry1,rx2,ry2]=mData.ref_bbox; mCtx.strokeStyle="#f59e0b"; mCtx.lineWidth=2; mCtx.strokeRect(rx1,ry1,rx2-rx1,ry2-ry1); mCtx.fillStyle="#fbbf24"; mCtx.fillText("Ref Object", rx1, ry1-6); }
+  if(on("guide")){
+    mCtx.strokeStyle="#22c55e"; mCtx.setLineDash([5,4]); mCtx.beginPath();
+    mCtx.moveTo(mData.head[0], mData.head[1]); mCtx.lineTo(mData.head[0], mData.left_heel[1]); mCtx.stroke(); mCtx.setLineDash([]);
+  }
+  const dot = (pt, col, lbl) => { if(!pt) return; mCtx.fillStyle=col; mCtx.beginPath(); mCtx.arc(pt[0],pt[1],5,0,Math.PI*2); mCtx.fill(); mCtx.fillText(lbl, pt[0]+7, pt[1]+3); };
+  if(on("head")) dot(mData.head, "#ef4444", "Head Top");
+  if(on("foot")){ dot(mData.left_heel, "#38bdf8", "L-Heel"); dot(mData.right_heel, "#60a5fa", "R-Heel"); dot(mData.left_toe, "#fbbf24", "L-Toe"); dot(mData.right_toe, "#f59e0b", "R-Toe"); }
+  document.getElementById("modeAHeight").textContent = mData.height_cm ? `${mData.height_cm} cm` : "REJECTED";
+  document.getElementById("modeACI").textContent = `95% 置信区间：${mData.ci ? mData.ci.join(" ~ ") + " cm" : "N/A"} | 徽章：${mData.badge}`;
+}
+document.querySelectorAll(".ly").forEach(cb => cb.onchange = renderMeasureCanvas);
+document.getElementById("modeAImgInput").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const im = new Image(); im.onload = ()=> { mImg = im; renderMeasureCanvas(); }; im.src = URL.createObjectURL(f);
+};
+document.getElementById("modeAJsonInput").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  f.text().then(t => {
+    const j = JSON.parse(t);
+    document.getElementById("modeADetail").textContent = JSON.stringify(j, null, 2);
+    if(j.estimated_height_cm !== undefined) mData.height_cm = j.estimated_height_cm;
+    if(j.prediction_interval_cm) mData.ci = j.prediction_interval_cm;
+    renderMeasureCanvas();
+  });
+};
+renderMeasureCanvas();
+
+// Populate Pages 6-10 from embedded SUMMARY
+const domains = SUMMARY.domains || {};
+const tbody = document.querySelector("#fiveDomainTable tbody");
+Object.entries(domains).forEach(([k, v]) => {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td><strong>${k}</strong></td><td>${v.status||"-"}</td><td>${v.total_samples??0}</td><td>${v.measured_count??0} / ${v.rejected_count??0}</td><td>${v.mae_cm??"N/A"}</td><td>${v.rmse_cm??"N/A"}</td><td>${v.interval_95_coverage_rate!=null?(v.interval_95_coverage_rate*100).toFixed(1)+"%":"N/A"}</td><td>${v.selective_risk_curve?.aurc_mae_cm??"N/A"}</td>`;
+  tbody.appendChild(tr);
+});
+document.getElementById("modeBCurve").textContent = JSON.stringify(SUMMARY.mode_b_calibration_curve || {status:"Run Phase 05 evaluator to populate"}, null, 2);
+document.getElementById("modeCSummary").textContent = JSON.stringify(domains.Domain_4_Multi_View_Mode_C || {status:"Run Mode C evaluator to populate"}, null, 2);
+document.getElementById("qualitySummary").textContent = JSON.stringify(domains.Domain_5_Occlusion_and_Difficult_Poses || {status:"Run evaluator to populate"}, null, 2);
+document.getElementById("provenanceBox").textContent = JSON.stringify(SUMMARY.provenance || {version:"0.5.0-experimental", offline_default:true}, null, 2);
+document.getElementById("downloadAuditJson").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(SUMMARY, null, 2)], {type:"application/json"}));
+  a.download = "heightvision_phase05_audit_report.json"; a.click();
+};
+document.getElementById("printReportBtn").onclick = () => window.print();
+</script>
+</body>
+</html>

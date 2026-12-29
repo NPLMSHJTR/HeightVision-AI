@@ -87,6 +87,14 @@ class MultiViewAuditRecord:
     foot_3d_m: Optional[List[float]] = None
     euclidean_height_cm: Optional[float] = None
     vertical_height_cm: Optional[float] = None
+    # Phase 05 P5 diagnostics: per-view quality, reproj stats, 2-view epipolar blind-spot & dynamic pose guard
+    per_view_quality_scores: Dict[str, float] = field(default_factory=dict)
+    reprojection_error_stats_px: Dict[str, float] = field(default_factory=dict)
+    geometric_redundancy_tier: str = "unknown"
+    epipolar_blind_spot_risk: bool = False
+    epipolar_blind_spot_reason: Optional[str] = None
+    dynamic_pose_change_suspected: bool = False
+    cross_view_pose_discrepancy: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -182,6 +190,8 @@ class MultiViewHeightMeasurementEngine:
         min_baseline_m: float = 0.20,
         min_triangulation_angle_deg: float = 5.0,
         assumed_pixel_sigma_px: float = 1.5,
+        reject_unsynced_two_view_blind_spot: bool = True,
+        max_pose_ratio_discrepancy: float = 0.12,
     ) -> None:
         self.max_reproj_px = max_reproj_px
         self.max_sync_skew_ms = max_sync_skew_ms
@@ -189,6 +199,8 @@ class MultiViewHeightMeasurementEngine:
         self.min_baseline_m = min_baseline_m
         self.min_triangulation_angle_deg = min_triangulation_angle_deg
         self.assumed_pixel_sigma_px = assumed_pixel_sigma_px
+        self.reject_unsynced_two_view_blind_spot = reject_unsynced_two_view_blind_spot
+        self.max_pose_ratio_discrepancy = max_pose_ratio_discrepancy
 
     @staticmethod
     def _dlt_triangulate(P_mats: List[np.ndarray], pts_2d: List[np.ndarray]) -> Tuple[np.ndarray, float]:
@@ -421,6 +433,84 @@ class MultiViewHeightMeasurementEngine:
         ba_reproj = 0.5 * (err_h_ba + err_f_ba)
         audit.ba_reprojection_px = round(ba_reproj, 4)
 
+        # Phase 05: Per-view reprojection distribution & per-view quality scores
+        per_view_errs: List[float] = []
+        per_view_quality: Dict[str, float] = {}
+        for v_obs, P, h_pt, f_pt in zip(active_views, P_mats, head_pts, foot_pts):
+            ph = P @ np.append(X_head, 1.0)
+            pf = P @ np.append(X_foot, 1.0)
+            uh = ph[:2] / (ph[2] if abs(ph[2]) > 1e-9 else 1e-9)
+            uf = pf[:2] / (pf[2] if abs(pf[2]) > 1e-9 else 1e-9)
+            eh = float(np.linalg.norm(uh - h_pt))
+            ef = float(np.linalg.norm(uf - f_pt))
+            v_err = 0.5 * (eh + ef)
+            per_view_errs.extend([eh, ef])
+            dist_pen = 0.04 if (v_obs.dist_coeffs is not None and float(np.linalg.norm(v_obs.dist_coeffs)) > 0.25) else 0.0
+            vq = float(np.clip(0.98 - 0.08 * v_err - dist_pen, 0.0, 1.0))
+            per_view_quality[v_obs.camera_id] = round(vq, 4)
+
+        audit.per_view_quality_scores = per_view_quality
+        if per_view_errs:
+            e_arr = np.asarray(per_view_errs, dtype=np.float64)
+            audit.reprojection_error_stats_px = {
+                "mean_px": round(float(np.mean(e_arr)), 4),
+                "median_px": round(float(np.median(e_arr)), 4),
+                "p95_px": round(float(np.percentile(e_arr, 95)), 4),
+                "max_px": round(float(np.max(e_arr)), 4),
+            }
+
+        # Phase 05: 2-view co-epipolar-plane horizontal motion blind-spot detector (addresses Phase 04 mv08!)
+        audit.geometric_redundancy_tier = (
+            "tri_view_or_more_redundant" if len(active_views) >= 3 else "two_view_minimal_epipolar_vulnerable"
+        )
+        if len(active_views) == 2:
+            b_vec = centers[1] - centers[0]
+            b_norm = max(float(np.linalg.norm(b_vec)), 1e-9)
+            vert_frac = abs(float(b_vec[2])) / b_norm
+            horizontal_baseline = vert_frac < 0.35
+            no_hw_sync = audit.max_timestamp_skew_ms is None
+            loose_sync = (audit.max_timestamp_skew_ms is not None) and (audit.max_timestamp_skew_ms > 20.0)
+            if horizontal_baseline and (no_hw_sync or loose_sync or audit.sync_error_suspected):
+                audit.epipolar_blind_spot_risk = True
+                if audit.sync_error_suspected:
+                    audit.epipolar_blind_spot_reason = (
+                        f"two_view_horizontal_baseline_unsynced(skew={audit.max_timestamp_skew_ms}ms): "
+                        "in-plane horizontal motion mimics depth shift with near-zero Sampson residual"
+                    )
+                    warnings.append(
+                        f"【双目共极线盲区高危告警】双视角水平基线且相机不同步 ({audit.max_timestamp_skew_ms:.1f}ms)，"
+                        "沿极线平面水平位移会导致极线残差近似为零但三维深度与身高出现显著误差（mv08 物理盲区），建议采用 ≥3 非共线视角或硬件同步。"
+                    )
+                else:
+                    audit.epipolar_blind_spot_reason = (
+                        "two_view_horizontal_baseline_missing_or_loose_hw_sync: vulnerable to co-epipolar horizontal motion"
+                    )
+                    warnings.append(
+                        "双视角水平基线缺少 ≤20ms 硬件同步验证，对极线平面内人物水平位移不敏感，已上调不确定性估计。"
+                    )
+
+        # Phase 05: Cross-view dynamic posture change check via 2D normalized torso-to-height ratio
+        view_torso_ratios: List[float] = []
+        for v_obs, h_pt, f_pt in zip(active_views, head_pts, foot_pts):
+            if not v_obs.keypoints_2d:
+                continue
+            vh = max(abs(float(f_pt[1] - h_pt[1])), 1.0)
+            sh_ys = [v_obs.keypoints_2d[k][1] for k in ("left_shoulder", "right_shoulder") if k in v_obs.keypoints_2d and v_obs.keypoints_2d[k][2] >= 0.30]
+            hp_ys = [v_obs.keypoints_2d[k][1] for k in ("left_hip", "right_hip") if k in v_obs.keypoints_2d and v_obs.keypoints_2d[k][2] >= 0.30]
+            if sh_ys and hp_ys:
+                tr = abs(float(np.mean(hp_ys)) - float(np.mean(sh_ys))) / vh
+                if 0.08 <= tr <= 0.65:
+                    view_torso_ratios.append(tr)
+        if len(view_torso_ratios) >= 2:
+            pose_spread = float(max(view_torso_ratios) - min(view_torso_ratios))
+            audit.cross_view_pose_discrepancy = round(pose_spread, 4)
+            if pose_spread > self.max_pose_ratio_discrepancy:
+                audit.dynamic_pose_change_suspected = True
+                warnings.append(
+                    f"检测到跨视角动态人体姿态显著变化（归一化躯干比差异 {pose_spread:.3f} > {self.max_pose_ratio_discrepancy:.2f}），"
+                    "人物在多相机拍摄间隔发生弯腰/运动，已安全拒识。"
+                )
+
         # Ray skew & triangulation angle check (catches unsynchronized/moving subjects!)
         skew_h, ang_h = _ray_skew_distance_m(active_views, head_pts, X_head)
         skew_f, ang_f = _ray_skew_distance_m(active_views, foot_pts, X_foot)
@@ -432,6 +522,14 @@ class MultiViewHeightMeasurementEngine:
         if mean_ang_deg < self.min_triangulation_angle_deg:
             warnings.append(f"多视角交会角过小 ({mean_ang_deg:.2f}° < {self.min_triangulation_angle_deg:.1f}°)，三维深度不可靠。")
             out = self._reject(person_id, "degenerate_triangulation_angle", warnings, audit, t0)
+            return out, audit
+
+        if audit.dynamic_pose_change_suspected:
+            out = self._reject(person_id, "multiview_dynamic_pose_change_detected", warnings, audit, t0)
+            return out, audit
+
+        if self.reject_unsynced_two_view_blind_spot and audit.epipolar_blind_spot_risk and audit.sync_error_suspected:
+            out = self._reject(person_id, "two_view_unsynced_epipolar_plane_blind_spot", warnings, audit, t0)
             return out, audit
 
         if ray_skew_cm > 6.5 or audit.epipolar_sampson_px > self.max_sampson_px or ba_reproj > self.max_reproj_px:
@@ -507,10 +605,21 @@ class MultiViewHeightMeasurementEngine:
         sigma_cm = math.sqrt(max(var_m2, 0.0)) * 100.0
         if audit.sync_error_suspected:
             sigma_cm = math.hypot(sigma_cm, 2.5)
+        if audit.epipolar_blind_spot_risk:
+            sigma_cm = math.hypot(sigma_cm, 3.0)
         sigma_cm = float(np.clip(max(sigma_cm, 0.75 + 0.30 * ba_reproj), 0.75, 14.0))
         audit.propagated_sigma_cm = round(sigma_cm, 3)
 
-        conf = float(np.clip(0.96 - 0.04 * ba_reproj - (0.12 if audit.sync_error_suspected else 0.0), 0.40, 0.97))
+        conf = float(
+            np.clip(
+                0.96
+                - 0.04 * ba_reproj
+                - (0.12 if audit.sync_error_suspected else 0.0)
+                - (0.10 if audit.epipolar_blind_spot_risk else 0.0),
+                0.40,
+                0.97,
+            )
+        )
         if audit.contour_consistency_score is not None and audit.contour_consistency_score < 0.70:
             conf = min(conf, 0.62)
 

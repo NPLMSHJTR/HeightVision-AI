@@ -43,6 +43,11 @@ class HeadTopLocalizationResult:
     invisible_landmarks: List[str] = field(default_factory=list)
     scenario_tags: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    # Phase 05 sharpness/tilt/evidence contract
+    head_sharpness_score: Optional[float] = None
+    head_roll_deg: Optional[float] = None
+    allow_height_calculation: bool = True
+    landmark_evidence: Dict[str, Dict[str, Any]] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -63,6 +68,10 @@ class HeadTopLocalizationResult:
             "invisible_landmarks": list(self.invisible_landmarks),
             "scenario_tags": list(self.scenario_tags),
             "warnings": list(self.warnings),
+            "head_sharpness_score": round(float(self.head_sharpness_score), 2) if self.head_sharpness_score is not None else None,
+            "head_roll_deg": round(float(self.head_roll_deg), 2) if self.head_roll_deg is not None else None,
+            "allow_height_calculation": bool(self.allow_height_calculation),
+            "landmark_evidence": dict(self.landmark_evidence),
         }
 
 
@@ -344,19 +353,94 @@ class HeadTopLocalizationEngine:
             head_unc_px = 45.0
             warnings.append("头顶定位失败：缺少头部关键点与分割掩码。")
 
-        # 5. Complex background clutter score around crown
+        # 5. Complex background clutter, sharpness/blur, low-res & head-roll audit (Phase 05 P2)
         bg_clutter = self._compute_crown_clutter(image_bgr, head_top_xy, int(max(10, anatomical_eye_to_crown * 0.9)))
         if bg_clutter >= 0.55:
             scenario_tags.append("complex_background_head")
             head_unc_px += 3.5 * bg_clutter
             quality = float(np.clip(quality - 0.05 * bg_clutter, 0.0, 1.0))
 
+        head_roll_deg: Optional[float] = None
+        if len(eyes) == 2:
+            e_sorted = sorted(eyes, key=lambda p: p.x)
+            dx_e = e_sorted[1].x - e_sorted[0].x
+            dy_e = e_sorted[1].y - e_sorted[0].y
+            if abs(dx_e) > 3.0:
+                head_roll_deg = float(math.degrees(math.atan2(dy_e, dx_e)))
+        elif len(ears) == 2:
+            e_sorted = sorted(ears, key=lambda p: p.x)
+            dx_e = e_sorted[1].x - e_sorted[0].x
+            dy_e = e_sorted[1].y - e_sorted[0].y
+            if abs(dx_e) > 3.0:
+                head_roll_deg = float(math.degrees(math.atan2(dy_e, dx_e)))
+        if head_roll_deg is not None and abs(head_roll_deg) > 15.0:
+            scenario_tags.append("head_tilted")
+            head_unc_px += min(8.0, 0.18 * abs(head_roll_deg))
+            quality = float(np.clip(quality - 0.05, 0.0, 1.0))
+            warnings.append(f"检测到明显头部侧倾 ({head_roll_deg:.1f}°)，已上调头顶定位误差估计。")
+
+        head_sharpness = self._compute_head_sharpness(image_bgr, head_top_xy, int(max(14, anatomical_eye_to_crown * 1.4)))
+        head_anomalies: List[str] = []
+        if head_sharpness is not None and head_sharpness < 35.0:
+            scenario_tags.append("motion_blur_head")
+            head_anomalies.append(f"low_sharpness(lap_var={head_sharpness:.1f})")
+            head_unc_px += 4.5
+            quality = float(np.clip(quality - 0.10, 0.0, 1.0))
+            warnings.append(f"头部区域清晰度偏低/疑似运动模糊 (Laplacian Var={head_sharpness:.1f})。")
+        if anatomical_eye_to_crown < 12.0 or person_h < 140.0:
+            scenario_tags.append("low_resolution_head")
+            head_anomalies.append(f"low_resolution(person_h={person_h:.0f}px)")
+            head_unc_px += 3.5
+            quality = float(np.clip(quality - 0.08, 0.0, 1.0))
+        if hat_detected:
+            head_anomalies.append("hat_or_headgear_detected")
+        if head_occluded:
+            head_anomalies.append(failure_reason or "head_occluded")
+        if touches_top:
+            head_anomalies.append("head_top_border_cropped")
+
+        evidence_sources: List[str] = []
+        if chin is not None or brows:
+            evidence_sources.append("rtmpose_wholebody_133_face")
+        if eyes or ears or nose:
+            evidence_sources.append("head_keypoints_geometry")
+        if mask is not None and mask.sum() > 20:
+            evidence_sources.append("instance_segmentation_contour")
+        if not evidence_sources:
+            evidence_sources.append("bbox_fallback_only")
+
+        final_q = float(np.clip(quality, 0.0, 1.0))
+        final_unc = float(np.clip(head_unc_px, 2.0, 60.0))
+        occ_state = "cropped_out_of_frame" if touches_top else ("occluded" if head_occluded else ("visible" if head_top_xy is not None else "uncertain"))
+        allow_head_calc = bool(head_top_xy is not None and (not touches_top) and (not head_occluded) and final_q >= 0.35)
+
+        landmark_evidence: Dict[str, Dict[str, Any]] = {
+            "anatomical_head_top": {
+                "coordinates": [round(float(head_top_xy[0]), 2), round(float(head_top_xy[1]), 2)] if head_top_xy is not None else None,
+                "confidence": round(final_q, 4),
+                "error_estimate_px": round(final_unc, 2),
+                "evidence_sources": list(evidence_sources),
+                "occlusion_state": occ_state,
+                "anomaly_flags": list(head_anomalies),
+                "allow_height_calculation": allow_head_calc,
+            },
+            "visible_hair_apex": {
+                "coordinates": [round(float(mask_top_xy[0]), 2), round(float(mask_top_xy[1]), 2)] if mask_top_xy is not None else None,
+                "confidence": round(final_q if mask_top_xy is not None else 0.0, 4),
+                "error_estimate_px": round(max(2.0, final_unc * 0.8), 2),
+                "evidence_sources": ["instance_segmentation_contour"] if mask_top_xy is not None else [],
+                "occlusion_state": occ_state,
+                "anomaly_flags": [hair_category] if hair_category != "unknown" else [],
+                "allow_height_calculation": False,  # Outer hair apex alone is NOT anatomical skull height!
+            },
+        }
+
         return HeadTopLocalizationResult(
             head_top_xy=head_top_xy,
             hair_outer_top_xy=mask_top_xy,
             hair_offset_px=hair_offset_px,
             method=method,
-            quality=float(np.clip(quality, 0.0, 1.0)),
+            quality=final_q,
             hat_detected=hat_detected,
             hat_confidence=hat_conf,
             cranial_scale_source=cranial_scale_source,
@@ -365,11 +449,34 @@ class HeadTopLocalizationEngine:
             head_occluded=head_occluded,
             failure_reason=failure_reason,
             background_clutter_score=bg_clutter,
-            head_uncertainty_px=float(np.clip(head_unc_px, 2.0, 60.0)),
+            head_uncertainty_px=final_unc,
             invisible_landmarks=list(dict.fromkeys(invisible_landmarks)),
             scenario_tags=list(dict.fromkeys(scenario_tags)),
             warnings=warnings,
+            head_sharpness_score=head_sharpness,
+            head_roll_deg=head_roll_deg,
+            allow_height_calculation=allow_head_calc,
+            landmark_evidence=landmark_evidence,
         )
+
+    @staticmethod
+    def _compute_head_sharpness(
+        image_bgr: np.ndarray,
+        crown_pt: Optional[Tuple[float, float]],
+        radius: int,
+    ) -> Optional[float]:
+        """Compute local Laplacian variance around head region to detect motion blur / defocus."""
+        if crown_pt is None:
+            return None
+        h, w = image_bgr.shape[:2]
+        x1 = max(0, int(crown_pt[0]) - radius)
+        x2 = min(w, int(crown_pt[0]) + radius)
+        y1 = max(0, int(crown_pt[1]) - radius // 2)
+        y2 = min(h, int(crown_pt[1]) + radius * 2)
+        if x2 <= x1 + 8 or y2 <= y1 + 8:
+            return None
+        gray = cv2.cvtColor(image_bgr[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+        return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
     @staticmethod
     def _compute_crown_clutter(
