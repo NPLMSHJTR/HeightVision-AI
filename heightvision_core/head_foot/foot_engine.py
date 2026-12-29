@@ -252,16 +252,28 @@ class FootLocalizationEngine:
                         fy = float(y_lo + bot_y_rel)
                         mask_contact = (fx, fy)
 
-            # Fuse WholeBody foot landmarks + mask sole boundary
+            # Fuse WholeBody foot landmarks + SAM2/YOLO mask sole boundary
+            # Physical fact: WholeBody heel/toe keypoints sit at the internal skeletal foot joints
+            # (typically 6-14 px ABOVE the outer rubber outsole), whereas connected mask_contact
+            # tracks the true ground-contact outsole. NEVER drag mask_contact UP by 45% into the shoe!
             if wb_contact is not None and mask_contact is not None:
-                # Reject shadow bleed in mask_contact when WholeBody heel/toe disagrees by > 0.85 * expected drop
-                if mask_contact[1] - wb_contact[1] > max(12.0, 0.90 * local_expected_drop):
-                    foot_pts[side] = wb_contact
+                # Reject shadow bleed in mask_contact when mask drops far below WholeBody skeletal foot
+                if mask_contact[1] - wb_contact[1] > max(12.0, 0.85 * local_expected_drop):
+                    fy = float(min(h_img - 1.0, wb_contact[1] + 0.30 * local_expected_drop))
+                    foot_pts[side] = (float(wb_contact[0]), fy)
                     methods_used.append("wholebody_foot_shadow_guard")
-                    warnings.append(f"{side} 足底掩码低于 WholeBody 脚底特征过多，已采用 WholeBody 接地点防阴影漂移。")
-                else:
-                    fy = float(0.45 * wb_contact[1] + 0.55 * mask_contact[1])
+                    warnings.append(f"{side} 足底掩码低于 WholeBody 骨骼足点过多，已以 WholeBody+鞋底厚护栏防阴影漂移。")
+                elif mask_contact[1] >= wb_contact[1]:
+                    # Normal grounded shoe/barefoot: mask_contact[1] is the outer sole touching ground,
+                    # stabilized horizontally with WholeBody skeletal foot x.
+                    fy = float(mask_contact[1])
                     fx = float(0.50 * wb_contact[0] + 0.50 * mask_contact[0])
+                    foot_pts[side] = (fx, fy)
+                    methods_used.append("wholebody_mask_sole_fusion")
+                else:
+                    # Mask under-segmented the very bottom of the foot: trust lower WholeBody landmark
+                    fy = float(wb_contact[1])
+                    fx = float(0.55 * wb_contact[0] + 0.45 * mask_contact[0])
                     foot_pts[side] = (fx, fy)
                     methods_used.append("wholebody_mask_sole_fusion")
                 if ankle is not None and ankle.confidence >= self.kp_conf_thresh:
@@ -461,10 +473,23 @@ class FootLocalizationEngine:
             max(side_heel_raise_px.values()) if side_heel_raise_px else 0.0
         )
 
+        # Check side/oblique profile foot arch slope for genuine high-heel detection.
+        # In a FRONTAL view, flat toes pointing toward the camera naturally have toe.y > heel.y
+        # due to 3D perspective; ONLY classify high_heel when horizontal foot span confirms side/oblique view!
+        side_high_heel_evidence = False
+        for s_chk in (("left", "right") if planted_side == "both" else (planted_side,)):
+            h_pt, t_pt = heel_pts.get(s_chk), toe_pts.get(s_chk)
+            if h_pt is not None and t_pt is not None and tibia_px > 10.0:
+                dx_abs = abs(t_pt[0] - h_pt[0])
+                dy_down = t_pt[1] - h_pt[1]
+                # Side/oblique foot profile has clear horizontal heel-to-toe length (>= 0.14 * tibia)
+                if dx_abs >= 0.14 * tibia_px and (dy_down / dx_abs) >= 0.35 and dy_down >= 0.075 * tibia_px:
+                    side_high_heel_evidence = True
+
         if ankle_drops and tibia_px > 10.0:
             mean_drop = float(np.mean(ankle_drops))
             drop_ratio = mean_drop / tibia_px
-            if planted_heel_raise > 0.065 * tibia_px and drop_ratio >= 0.235:
+            if side_high_heel_evidence and drop_ratio >= 0.27:
                 shoes_detected = True
                 shoe_type = "high_heel"
                 sole_thickness_cm = float(round(np.clip((drop_ratio - 0.175) * 45.0, 4.5, 9.5), 1))

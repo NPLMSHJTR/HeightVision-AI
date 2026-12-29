@@ -242,16 +242,23 @@ class DepthEstimator:
         same_plane: Optional[bool] = None
         suspended_anomaly = False
 
-        # Phase 02.2: Measure local floor-vs-foot depth jump on neural depth maps.
-        # When feet are elevated / standing on a step in front of a receding floor, the floor
-        # patch flanking the elevated feet lies noticeably farther away than the person's body.
+        # Phase 02.2 / 03: Measure local floor-vs-foot depth jump on neural depth maps.
+        # Anchor probe y to the outer shoe-to-floor silhouette interface (max of foot_bottom_xy and
+        # local person mask bottom) so internal skeletal landmarks never shift the probe off the floor cliff!
         if bundle.backend == "hf_depth" and head_foot and head_foot.foot_bottom_xy is not None:
             fx_i = int(np.clip(round(head_foot.foot_bottom_xy[0]), 0, w - 1))
             fy_i = int(np.clip(round(head_foot.foot_bottom_xy[1]), 0, h - 1))
-            flank_vals: List[float] = []
             half_band_x = max(24, int(round(0.45 * person_box.width)))
-            y1_f, y2_f = max(0, fy_i - 6), min(h, fy_i + 12)
             x1_f, x2_f = max(0, fx_i - half_band_x), min(w, fx_i + half_band_x)
+            fy_probe = fy_i
+            if person_mask is not None and person_mask.shape[:2] == (h, w) and x2_f > x1_f:
+                sub_ys = np.where(person_mask[:, x1_f:x2_f] > 0)[0]
+                if len(sub_ys) > 10:
+                    mask_bot = int(round(float(np.percentile(sub_ys, 99.5))))
+                    if fy_i <= mask_bot <= fy_i + 24:
+                        fy_probe = mask_bot
+            flank_vals: List[float] = []
+            y1_f, y2_f = max(0, fy_probe - 6), min(h, fy_probe + 12)
             if y2_f > y1_f and x2_f > x1_f:
                 patch = dmap[y1_f:y2_f, x1_f:x2_f]
                 if person_mask is not None and person_mask.shape[:2] == (h, w):

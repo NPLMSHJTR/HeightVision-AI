@@ -526,6 +526,7 @@ def analyze_bodym_csv_rows(
                 hwg_by_sub[sid.strip()] = row
 
     heights: List[float] = []
+    heights_by_gender: Dict[str, List[float]] = {}
     sh_over_h: List[float] = []
     hip_over_h: List[float] = []
     sh_to_hip_width: List[float] = []
@@ -550,6 +551,7 @@ def analyze_bodym_csv_rows(
         if sid in hwg_by_sub:
             g = str(hwg_by_sub[sid].get("gender", "unknown")).strip().lower()
             genders[g] = genders.get(g, 0) + 1
+            heights_by_gender.setdefault(g, []).append(h_cm)
 
         heights.append(h_cm)
 
@@ -634,9 +636,17 @@ def analyze_bodym_csv_rows(
             "r2": round(float(1.0 - np.sum(residuals ** 2) / max(1e-9, np.sum((y - y_mean) ** 2))), 4),
         }
 
+    gender_balanced_mean_cm: Optional[float] = None
+    if heights_by_gender.get("male") and heights_by_gender.get("female"):
+        gender_balanced_mean_cm = round(
+            0.5 * (float(np.mean(heights_by_gender["male"])) + float(np.mean(heights_by_gender["female"]))),
+            4,
+        )
+
     return {
         "n_subjects": len(heights),
         "gender_counts": genders,
+        "gender_balanced_height_mean_cm": gender_balanced_mean_cm,
         "height_cm": _stats(heights),
         "shoulder_breadth_over_h": _stats(sh_over_h),
         "hip_width_est_over_h": _stats(hip_over_h),

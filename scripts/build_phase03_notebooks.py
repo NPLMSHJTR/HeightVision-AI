@@ -449,11 +449,11 @@ landmark_records, rejection_records = [], []
 synth_latencies, phase03_scene_audits = [], []
 
 MUST_REJECT_IDS = {
-    "t14_head_crop_y0",
-    "t15_foot_crop_bottom",
+    "t05_near_distance_ruler",
+    "t08_true_head_cropped_y0",
+    "t09_true_feet_cropped_bottom",
     "t17_floating_feet_intact_head",
-    "t22_edge_cropped_stress",
-    "t23_non_standing_posture",
+    "t_groupE_non_standing_posture",
 }
 
 def _match_iou(recs_l, persons_l, boxes_l):
@@ -528,7 +528,7 @@ for img_id, recs in by_img.items():
             reporting_stratum=str(meta.get("reporting_stratum", "unspecified")),
         )
         synth_eval_samples.append(es)
-        if img_id in ("t07_partial_occlusion", "t14_head_crop_y0", "t15_foot_crop_bottom", "t17_floating_feet_intact_head", "t22_edge_cropped_stress", "t23_non_standing_posture"):
+        if img_id in ("t07_partial_occlusion", "t08_true_head_cropped_y0", "t09_true_feet_cropped_bottom", "t17_floating_feet_intact_head", "t_groupB_edge_cropped_person", "t_groupE_non_standing_posture"):
             occ_eval_samples.append(es)
 
         was_rej = (p is None) or (p.measurement_mode == "rejected") or (p.estimated_height_cm is None)
@@ -545,7 +545,7 @@ for img_id, recs in by_img.items():
             "gt_head_xy": meta.get("gt_head_top_xy"),
             "pred_foot_xy": p.foot_bottom if (p and p.foot_bottom) else None,
             "gt_foot_xy": meta.get("gt_foot_bottom_xy"),
-            "gt_occluded": (r.occlusion_level in ("moderate", "heavy") or img_id in ("t14_head_crop_y0", "t15_foot_crop_bottom")),
+            "gt_occluded": (r.occlusion_level in ("moderate", "heavy") or img_id in ("t08_true_head_cropped_y0", "t09_true_feet_cropped_bottom")),
             "pred_occluded": bool(hf_d.get("head_occluded") or (not hf_d.get("ground_contact_verifiable", True)) or was_rej),
         })
         phase03_scene_audits.append({

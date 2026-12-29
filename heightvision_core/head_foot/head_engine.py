@@ -108,8 +108,9 @@ class HeadTopLocalizationEngine:
         if chin is not None and brows:
             brow_y = float(np.mean([b.y for b in brows]))
             if chin.y > brow_y + 4.0:
-                # Eyebrow-to-chin ~ 0.088 * stature; eye-to-crown ~ 0.062 * stature -> ~0.705
-                vertical_scales.append(0.705 * (chin.y - brow_y))
+                # Anthropometric proportion: glabella/eyebrow-to-menton(chin) = 2/3 of face (~0.075 * stature),
+                # while eye-to-skull-crown ~ 0.062 * stature -> 0.062 / 0.075 = 0.827 (NOT 0.705!).
+                vertical_scales.append(0.83 * (chin.y - brow_y))
         if shoulders and eye_y is not None:
             sh_y = float(np.mean([s.y for s in shoulders]))
             if sh_y > eye_y + 5.0:

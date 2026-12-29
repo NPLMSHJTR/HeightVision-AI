@@ -118,37 +118,53 @@ class AllometricModeBEstimator:
 
     @classmethod
     def from_bodym_train_stats(cls, bodym_stats: Dict[str, Any]) -> "AllometricModeBEstimator":
-        """Instantiate estimator calibrated strictly from Amazon BodyM `train` split statistics.
+        """Instantiate estimator calibrated strictly from Amazon BodyM `train` split statistics
+        with rigorous anthropometric landmark-definition alignment to COCO-17 2D joints.
 
+        Critical anatomical domain alignment (verified empirically in Phase 03 Run 1):
+        1. Gender imbalance: BodyM `train` is 60.4% male (1,218 M / 800 F -> raw mean 172.15 cm);
+           use gender-balanced mean `0.5*(mu_M + mu_F)` (~170.0 cm) for gender-agnostic estimation.
+        2. Hip landmark offset: BodyM measures OUTER soft-tissue hip circumference (`sh/outer_hip ≈ 0.986`),
+           whereas COCO-17 `left_hip`/`right_hip` sit on INTERNAL femoral trochanter joint centers
+           (~0.71 of outer hip width -> `0.986 / 0.71 ≈ 1.389`).
+        3. Leg length offset: BodyM `leg-length` is tailor inseam/crotch-to-floor (`~0.455 * H`),
+           whereas COCO `hip_joint -> sole` starts ~0.060 * H higher at the hip joint (`~0.515 * H`).
         Zero overlap with UniqueData real-photo test set and zero fixed-bias subtraction!
         """
         priors = dict(DEFAULT_ALLOMETRIC_PRIORS)
-        priors["prior_source"] = f"amazon_bodym_{bodym_stats.get('split', 'train')}_n{bodym_stats.get('n_subjects', 0)}"
+        priors["prior_source"] = f"amazon_bodym_{bodym_stats.get('split', 'train')}_aligned_n{bodym_stats.get('n_subjects', 0)}"
         h_stats = bodym_stats.get("height_cm") or {}
-        if h_stats.get("mean"):
+        if bodym_stats.get("gender_balanced_height_mean_cm"):
+            priors["population_mean_cm"] = float(bodym_stats["gender_balanced_height_mean_cm"])
+        elif h_stats.get("mean"):
             priors["population_mean_cm"] = float(h_stats["mean"])
         if h_stats.get("std"):
             priors["population_std_cm"] = float(h_stats["std"])
 
+        # Align BodyM outer soft-tissue hip breadth to COCO internal femoral joint center (~0.71 ratio)
+        TROCHANTER_TO_OUTER_HIP = 0.71
         sh_hip = bodym_stats.get("shoulder_to_hip_width") or {}
         if sh_hip.get("mean") and sh_hip.get("std") and sh_hip["std"] > 0.02:
-            priors["mu_shoulder_to_hip_ratio"] = float(sh_hip["mean"])
-            priors["sd_shoulder_to_hip_ratio"] = float(sh_hip["std"])
+            priors["mu_shoulder_to_hip_ratio"] = round(float(sh_hip["mean"]) / TROCHANTER_TO_OUTER_HIP, 4)
+            # 2D pose keypoint noise widens SD relative to 3D body scans
+            priors["sd_shoulder_to_hip_ratio"] = round(max(0.20, float(sh_hip["std"]) / TROCHANTER_TO_OUTER_HIP * 1.6), 4)
 
+        # Align BodyM crotch-to-floor inseam (~0.455) to COCO hip-joint-to-sole (+0.060 anatomical offset)
+        HIP_JOINT_ABOVE_CROTCH_RATIO = 0.060
         leg = bodym_stats.get("leg_over_h") or {}
-        if leg.get("mean") and leg.get("std") and leg["std"] > 0.01:
-            priors["mu_leg_to_height_ratio"] = float(leg["mean"])
-            priors["sd_leg_to_height_ratio"] = float(leg["std"])
+        if leg.get("mean") and leg.get("std") and leg["std"] > 0.005:
+            priors["mu_leg_to_height_ratio"] = round(float(leg["mean"]) + HIP_JOINT_ABOVE_CROTCH_RATIO, 4)
+            priors["sd_leg_to_height_ratio"] = round(max(0.035, float(leg["std"]) * 2.5), 4)
 
         ridge = bodym_stats.get("allometric_ridge_model") or {}
         if ridge and ridge.get("ridge_weights_cm_per_sd") and len(ridge["ridge_weights_cm_per_sd"]) >= 4:
-            # Blend BodyM 3D-scan ridge weights conservatively (scaled for 2D photo projection noise)
-            w_sh_hip = float(np.clip(ridge["ridge_weights_cm_per_sd"][1] * 0.65, 1.0, 5.5))
-            w_leg = float(np.clip(ridge["ridge_weights_cm_per_sd"][2] * 0.60, 0.5, 3.5))
+            # Conservative transfer of standardized allometric slopes (attenuated for 2D single-view noise)
+            w_sh_hip = float(np.clip(ridge["ridge_weights_cm_per_sd"][1] * 0.75, 1.5, 4.5))
+            w_leg = float(np.clip(ridge["ridge_weights_cm_per_sd"][2] * 0.35, 0.8, 2.8))
             priors["w_shoulder_to_hip_cm"] = round(w_sh_hip, 3)
             priors["w_leg_to_height_cm"] = round(w_leg, 3)
             if ridge.get("train_rmse_cm"):
-                priors["residual_sigma_cm"] = round(max(7.2, float(ridge["train_rmse_cm"]) * 1.15), 2)
+                priors["residual_sigma_cm"] = round(max(7.5, float(ridge["train_rmse_cm"]) * 1.25), 2)
 
         return cls(priors=priors)
 
