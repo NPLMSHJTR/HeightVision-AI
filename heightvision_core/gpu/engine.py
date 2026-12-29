@@ -19,7 +19,10 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import cv2
+try:
+    import cv2  # type: ignore
+except Exception:
+    cv2 = None  # type: ignore
 import numpy as np
 
 from heightvision_core.schemas import FrameAnalysisResult

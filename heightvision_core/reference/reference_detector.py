@@ -462,21 +462,30 @@ class ReferenceDetector:
                 ]
         return []
 
-    def _detect_aruco(self, image_bgr: np.ndarray) -> List[ReferenceObjectResult]:
+    def _detect_aruco(
+        self,
+        image_bgr: np.ndarray,
+        aruco_size_cm: Optional[float] = None,
+    ) -> List[ReferenceObjectResult]:
         if not hasattr(cv2, "aruco"):
             return []
         gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
         meta = self.catalog.get("aruco_marker", DEFAULT_REFERENCE_CATALOG["aruco_marker"])
-        w_cm = float(meta.get("width_cm", 20.0))
-        h_cm = float(meta.get("height_cm", 20.0))
+        w_cm = float(aruco_size_cm) if aruco_size_cm and aruco_size_cm > 0 else float(meta.get("width_cm", 20.0))
+        h_cm = float(aruco_size_cm) if aruco_size_cm and aruco_size_cm > 0 else float(meta.get("height_cm", 20.0))
+        scale_confirmed = bool(aruco_size_cm is not None and aruco_size_cm > 0)
         results: List[ReferenceObjectResult] = []
 
         for dict_id in (cv2.aruco.DICT_4X4_50, cv2.aruco.DICT_5X5_50, cv2.aruco.DICT_6X6_50):
             try:
                 aruco_dict = cv2.aruco.getPredefinedDictionary(dict_id)
-                params = cv2.aruco.DetectorParameters()
-                detector = cv2.aruco.ArucoDetector(aruco_dict, params)
-                corners_list, ids, _ = detector.detectMarkers(gray)
+                if hasattr(cv2.aruco, "ArucoDetector"):
+                    params = cv2.aruco.DetectorParameters()
+                    detector = cv2.aruco.ArucoDetector(aruco_dict, params)
+                    corners_list, ids, _ = detector.detectMarkers(gray)
+                else:
+                    params = cv2.aruco.DetectorParameters_create()
+                    corners_list, ids, _ = cv2.aruco.detectMarkers(gray, aruco_dict, parameters=params)
             except Exception:
                 continue
             if ids is not None and len(corners_list) > 0:
@@ -502,11 +511,12 @@ class ReferenceDetector:
                             pixel_height=px_h,
                             pixel_width=px_w,
                             detection_confidence=0.97,
-                            size_reliability=0.995,
+                            size_reliability=0.995 if scale_confirmed else 0.70,
                             detection_method="auto_aruco",
                             perspective_aspect_error=aspect_err,
                             plane_normal_tilt_deg=tilt_deg,
                             homography_matrix=H_list,
+                            scale_confirmed=scale_confirmed,
                             is_grounded_on_floor=False,
                             ground_contact_confidence=0.0,
                             placement_type="suspended",

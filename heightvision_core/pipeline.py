@@ -28,11 +28,14 @@ import numpy as np
 from heightvision_core.depth.depth_estimator import DepthEstimator, DepthMapBundle
 from heightvision_core.detection.detector import PersonDetector
 from heightvision_core.evaluation.evaluator import ConformalIntervalCalibrator
+from heightvision_core.fusion.landmark_fusion import PrecisionLandmarkFusionEngine
 from heightvision_core.fusion.model_fusion import ModelFusionEngine
 from heightvision_core.geometry.camera_geometry import CameraGeometryEngine
+from heightvision_core.geometry.real_world_geometry import RealWorldGeometryEngine
 from heightvision_core.gpu.engine import probe_hardware
 from heightvision_core.head_foot.localizer import HeadFootLocalizationEngine
 from heightvision_core.measurement.height_engine import HeightMeasurementEngine, build_multi_person_comparison
+from heightvision_core.measurement.mode_b_estimator import AllometricModeBEstimator
 from heightvision_core.pose.pose_estimator import PoseEstimator, SmartPoseRouter
 from heightvision_core.quality.quality_engine import MeasurementQualityEngine, ShootingGuidanceEngine
 from heightvision_core.reference.reference_detector import ReferenceCalibrationEngine
@@ -78,6 +81,7 @@ class HeightVisionPipeline:
         use_two_stage_segmentation: bool = False,
         sam2_refiner_model: str = "sam2_t",
         pose_model: str = "vitpose_base",
+        secondary_pose_model: Optional[str] = None,
         use_smart_pose_router: bool = False,
         fast_pose_model: str = "yolo11n_pose",
         depth_model: str = "depth_anything_v2_small",
@@ -85,6 +89,7 @@ class HeightVisionPipeline:
         allow_fallback: bool = True,
         subtract_shoe_sole: bool = False,
         conformal_calibrator: Optional[ConformalIntervalCalibrator] = None,
+        mode_b_estimator: Optional[AllometricModeBEstimator] = None,
         runtime_mode: str = "local_gpu",
     ) -> None:
         self.runtime_mode = runtime_mode
@@ -115,9 +120,16 @@ class HeightVisionPipeline:
             if use_smart_pose_router
             else PoseEstimator(model_name=pose_model, device=device, allow_fallback=allow_fallback)
         )
+        self.secondary_pose_estimator = (
+            PoseEstimator(model_name=secondary_pose_model, device=device, allow_fallback=False)
+            if secondary_pose_model
+            else None
+        )
+        self.landmark_fusion_engine = PrecisionLandmarkFusionEngine()
         self.head_foot_localizer = HeadFootLocalizationEngine()
         self.reference_detector = ReferenceCalibrationEngine()
         self.geometry_analyzer = CameraGeometryEngine()
+        self.real_world_geometry = RealWorldGeometryEngine()
         self.depth_estimator = DepthEstimator(model_name=depth_model, device=device, allow_fallback=allow_fallback)
         self.fusion_engine = ModelFusionEngine()
         self.quality_engine = MeasurementQualityEngine()
@@ -127,6 +139,7 @@ class HeightVisionPipeline:
             quality_engine=self.quality_engine,
             conformal_calibrator=conformal_calibrator,
             subtract_shoe_sole=subtract_shoe_sole,
+            mode_b_estimator=mode_b_estimator,
         )
         self._hw_snapshot = probe_hardware()
 
@@ -162,8 +175,33 @@ class HeightVisionPipeline:
         # 2. Human Instance Segmentation (single or two-stage YOLO-seg + SAM 2)
         seg_bundle = self.segmenter.segment(image_bgr, boxes)
 
-        # 3. Pose Estimation (ViTPose / RTMPose / YOLO-pose or SmartPoseRouter)
+        # 3. Pose Estimation (+ optional Phase 03 PrecisionLandmarkFusionEngine with RTMPose WholeBody)
         pose_bundle = self.pose_estimator.estimate(image_bgr, boxes, seg_bundle.masks)
+        sec_pose_bundle = None
+        if self.secondary_pose_estimator is not None and boxes:
+            try:
+                sec_pose_bundle = self.secondary_pose_estimator.estimate(image_bgr, boxes, seg_bundle.masks)
+            except Exception:
+                sec_pose_bundle = None
+
+        final_poses: List[PoseAnalysisResult] = []
+        fusion_traces_per_person: List[Optional[Dict[str, Any]]] = []
+        for idx, box in enumerate(boxes):
+            mask_r = seg_bundle.masks[idx] if idx < len(seg_bundle.masks) else None
+            if sec_pose_bundle is not None and idx < len(sec_pose_bundle.poses):
+                rep = self.landmark_fusion_engine.fuse_person_poses(
+                    {
+                        self.pose_estimator.model_name: pose_bundle.poses[idx],
+                        self.secondary_pose_estimator.model_name: sec_pose_bundle.poses[idx],
+                    },
+                    box=box,
+                    mask=mask_r,
+                )
+                final_poses.append(rep.fused_pose)
+                fusion_traces_per_person.append(rep.to_dict())
+            else:
+                final_poses.append(pose_bundle.poses[idx])
+                fusion_traces_per_person.append(None)
 
         # 4. Head-Top & Foot-Ground-Contact Localization (+ optional manual corrections)
         head_feet: List[HeadFootLocalization] = []
@@ -171,8 +209,15 @@ class HeightVisionPipeline:
             pid = f"person_{idx+1:03d}"
             seg_r = seg_bundle.results[idx] if idx < len(seg_bundle.results) else None
             mask_r = seg_bundle.masks[idx] if idx < len(seg_bundle.masks) else None
-            pose_r = pose_bundle.poses[idx]
-            hf = self.head_foot_localizer.localize(image_bgr, box, pose_r, seg_r, mask_r)
+            pose_r = final_poses[idx]
+            hf = self.head_foot_localizer.localize(
+                image_bgr,
+                box,
+                pose_r,
+                seg_r,
+                mask_r,
+                landmark_fusion_trace=fusion_traces_per_person[idx],
+            )
             if manual_overrides and pid in manual_overrides:
                 ov = manual_overrides[pid]
                 hf = self.head_foot_localizer.apply_manual_adjustment(
@@ -263,7 +308,7 @@ class HeightVisionPipeline:
             "depth": f"{self.depth_estimator.model_name} ({self.depth_estimator.backend}/{self.depth_estimator.device})",
         }
 
-        # 8. Per-Person Height Measurement + Fusion + Quality Assessment
+        # 8. Per-Person Height Measurement + Fusion + Quality Assessment + RealWorldGeometry Audit
         person_outputs: List[PersonMeasurementOutput] = []
         for idx, box in enumerate(boxes):
             pid = f"person_{idx+1:03d}"
@@ -272,7 +317,7 @@ class HeightVisionPipeline:
                 person_id=pid,
                 box=box,
                 seg=seg_r,
-                pose=pose_bundle.poses[idx],
+                pose=final_poses[idx],
                 head_foot=head_feet[idx],
                 reference=best_ref,
                 geometry=geometry,
@@ -280,6 +325,11 @@ class HeightVisionPipeline:
                 requested_mode=requested_mode,
                 model_versions=model_vers,
             )
+            p_out.geometry_audit = self.real_world_geometry.evaluate_geometry_audit(
+                geometry=geometry,
+                reference=best_ref,
+                depth=depth_analyses[idx],
+            ).to_dict()
             person_outputs.append(p_out)
 
         # 9. Multi-Person Depth-Guarded Comparison & Shooting Wizard
@@ -287,7 +337,7 @@ class HeightVisionPipeline:
         guidance = self.guidance_engine.generate(
             num_persons=len(boxes),
             segs=seg_bundle.results,
-            poses=pose_bundle.poses,
+            poses=final_poses,
             head_feet=head_feet,
             references=references,
             geometry=geometry,
@@ -343,7 +393,7 @@ class HeightVisionPipeline:
             boxes=boxes,
             masks=seg_bundle.masks,
             segs=seg_bundle.results,
-            poses=pose_bundle.poses,
+            poses=final_poses,
             head_feet=head_feet,
             references=references,
             geometry=geometry,

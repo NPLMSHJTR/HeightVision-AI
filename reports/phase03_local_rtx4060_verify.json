@@ -1,0 +1,42 @@
+{
+  "phase": "03",
+  "verification_type": "local_windows_rtx4060_cuda_and_scheduler_check",
+  "python_311_py_compile": {
+    "python_version": "3.11.16",
+    "files_compiled": 49,
+    "status": "PASSED"
+  },
+  "pytest_local_py312": {
+    "python_version": "3.12.7",
+    "passed": 52,
+    "failed": 0,
+    "duration_sec": 6.1
+  },
+  "rtx4060_cuda_probe": {
+    "gpu_name": "NVIDIA GeForce RTX 4060",
+    "total_vram_mb": 8187.5,
+    "free_vram_mb": 7107.0,
+    "used_vram_mb": 1080.5,
+    "compute_capability": [8, 9],
+    "pytorch_cuda": true,
+    "fp16_supported": true,
+    "bf16_supported": true,
+    "rtx4060_fp16_max_diff": 0.000975,
+    "onnxruntime_cuda_ep": false,
+    "tensorrt_available": false,
+    "scheduler_auto_plan": {
+      "execution_target": "local_gpu",
+      "device": "cuda",
+      "detector_model": "yolo11m",
+      "secondary_detector": "rtdetr_l",
+      "segmenter_model": "yolo11n_seg",
+      "use_two_stage_segmentation": true,
+      "pose_model": "vitpose_base",
+      "secondary_pose_model": null,
+      "depth_model": "depth_anything_v2_small",
+      "use_fp16": true,
+      "estimated_vram_mb": 3250.0,
+      "cloud_upload_permitted": false
+    }
+  }
+}

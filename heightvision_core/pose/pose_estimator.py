@@ -62,6 +62,11 @@ COCO17_SKELETON: List[Tuple[str, str]] = [
 ]
 
 # Wholebody foot indices in COCO-WholeBody 133-keypoint layout (used by RTMPose Wholebody)
+# Reference: Jin et al., ECCV 2020 "Whole-Body Human Pose Estimation in the Wild"
+#   0-16: COCO-17 body keypoints
+#   17-22: 6 foot keypoints (L/R big toe, small toe, heel)
+#   23-90: 68 face landmarks (23+8=31 chin, 23+19=42 L-eyebrow-top, 23+24=47 R-eyebrow-top)
+#   91-111: 21 left-hand landmarks; 112-132: 21 right-hand landmarks
 WHOLEBODY_FOOT_INDICES: Dict[str, int] = {
     "left_big_toe": 17,
     "left_small_toe": 18,
@@ -70,6 +75,80 @@ WHOLEBODY_FOOT_INDICES: Dict[str, int] = {
     "right_small_toe": 21,
     "right_heel": 22,
 }
+
+WHOLEBODY_FACE_INDICES: Dict[str, int] = {
+    "face_chin": 31,          # 68-pt face index 8 (menton / chin bottom) -> 23 + 8 = 31
+    "left_eyebrow_top": 42,   # 68-pt face index 19 (left brow arch) -> 23 + 19 = 42
+    "right_eyebrow_top": 47,  # 68-pt face index 24 (right brow arch) -> 23 + 24 = 47
+}
+
+WHOLEBODY133_SCHEMA: Dict[str, Any] = {
+    "format": "COCO-WholeBody-133",
+    "total_keypoints": 133,
+    "body_range": (0, 16),
+    "foot_range": (17, 22),
+    "face_range": (23, 90),
+    "left_hand_range": (91, 111),
+    "right_hand_range": (112, 132),
+    "body_indices": {name: idx for idx, name in enumerate(COCO17_NAMES)},
+    "foot_indices": dict(WHOLEBODY_FOOT_INDICES),
+    "face_indices": dict(WHOLEBODY_FACE_INDICES),
+}
+
+WHOLEBODY_KEYPOINT_MAP: Dict[str, int] = {
+    **{name: idx for idx, name in enumerate(COCO17_NAMES)},
+    **WHOLEBODY_FOOT_INDICES,
+    **WHOLEBODY_FACE_INDICES,
+}
+
+
+def validate_wholebody_index_mapping(num_keypoints: int) -> Dict[str, Any]:
+    """Explicitly verify that a pose output array matches COCO-WholeBody-133 index layout.
+
+    Never blindly assume COCO-17 and WholeBody indices match without checking array dimensionality.
+    """
+    n = int(num_keypoints)
+    is_wholebody133 = n == 133
+    has_foot_kps = n >= 23
+    has_face_kps = n >= 91
+    body_overlap_ok = all(WHOLEBODY_KEYPOINT_MAP[name] == idx for idx, name in enumerate(COCO17_NAMES))
+    foot_disjoint_ok = all(17 <= idx <= 22 for idx in WHOLEBODY_FOOT_INDICES.values())
+    face_disjoint_ok = all(23 <= idx <= 90 for idx in WHOLEBODY_FACE_INDICES.values())
+    return {
+        "num_keypoints": n,
+        "schema": "COCO-WholeBody-133" if is_wholebody133 else ("COCO-17" if n == 17 else f"custom_{n}"),
+        "is_wholebody133": is_wholebody133,
+        "has_foot_keypoints": has_foot_kps,
+        "has_face_keypoints": has_face_kps,
+        "body_index_aligned": body_overlap_ok,
+        "foot_indices_valid": has_foot_kps and foot_disjoint_ok,
+        "face_indices_valid": has_face_kps and face_disjoint_ok,
+    }
+
+
+def extract_wholebody_keypoints(
+    pts: np.ndarray,
+    scores: np.ndarray,
+    include_foot: bool = True,
+    include_face: bool = True,
+    vis_thresh: float = 0.30,
+) -> Dict[str, Keypoint2D]:
+    """Extract verified COCO-17 + WholeBody foot (17-22) + cranial face anchors (31, 42, 47)."""
+    n_kps = len(pts)
+    kdict: Dict[str, Keypoint2D] = {}
+    for i, name in enumerate(COCO17_NAMES):
+        if i < n_kps:
+            c = float(np.clip(scores[i], 0.0, 1.0))
+            kdict[name] = Keypoint2D(name, float(pts[i][0]), float(pts[i][1]), c, visible=c >= vis_thresh)
+    if include_foot and n_kps >= 23:
+        for fname, fidx in WHOLEBODY_FOOT_INDICES.items():
+            c = float(np.clip(scores[fidx], 0.0, 1.0))
+            kdict[fname] = Keypoint2D(fname, float(pts[fidx][0]), float(pts[fidx][1]), c, visible=c >= vis_thresh)
+    if include_face and n_kps >= 91:
+        for fname, fidx in WHOLEBODY_FACE_INDICES.items():
+            c = float(np.clip(scores[fidx], 0.0, 1.0))
+            kdict[fname] = Keypoint2D(fname, float(pts[fidx][0]), float(pts[fidx][1]), c, visible=c >= vis_thresh)
+    return kdict
 
 
 @dataclass
@@ -444,37 +523,59 @@ class PoseEstimator:
                 poses.append(analyze_posture_and_occlusion(best_kps, self.model_name, box, mask))
 
         elif self.backend in ("rtmlib_wholebody", "rtmlib_body"):
-            # rtmlib takes BGR image directly and returns (keypoints [N, K, 2], scores [N, K])
-            kpts_all, scores_all = self._model(image_bgr)
-            candidates = []
-            for pts, sc in zip(kpts_all, scores_all):
-                valid = sc > 0.20
-                if valid.sum() < 3:
-                    continue
-                xs, ys = pts[valid, 0], pts[valid, 1]
-                cb = BBox(float(xs.min()), float(ys.min()), float(xs.max()), float(ys.max()))
-                kdict = {}
-                for i, name in enumerate(COCO17_NAMES):
-                    if i < len(pts):
-                        c = float(np.clip(sc[i], 0.0, 1.0))
-                        kdict[name] = Keypoint2D(name, float(pts[i][0]), float(pts[i][1]), c, visible=c >= 0.30)
-                if self.backend == "rtmlib_wholebody" and len(pts) >= 23:
-                    for fname, fidx in WHOLEBODY_FOOT_INDICES.items():
-                        c = float(np.clip(sc[fidx], 0.0, 1.0))
-                        kdict[fname] = Keypoint2D(fname, float(pts[fidx][0]), float(pts[fidx][1]), c, visible=c >= 0.30)
-                candidates.append((cb, kdict))
+            # Phase 03: Feed upstream YOLO11m+RT-DETR boxes directly to inner pose_model when supported
+            # to eliminate redundant YOLOX detection overhead and avoid missed occluded detections.
+            direct_used = False
+            pose_sub = getattr(self._model, "pose_model", None)
+            if pose_sub is not None and person_boxes:
+                try:
+                    bboxes_arr = np.array([[b.x1, b.y1, b.x2, b.y2] for b in person_boxes], dtype=np.float32)
+                    kpts_direct, scores_direct = pose_sub(image_bgr, bboxes=bboxes_arr)
+                    if len(kpts_direct) == len(person_boxes):
+                        direct_used = True
+                        for idx, (box, pts, sc) in enumerate(zip(person_boxes, kpts_direct, scores_direct)):
+                            mask = masks[idx] if masks and idx < len(masks) else None
+                            kdict = extract_wholebody_keypoints(
+                                np.asarray(pts),
+                                np.asarray(sc),
+                                include_foot=(self.backend == "rtmlib_wholebody"),
+                                include_face=(self.backend == "rtmlib_wholebody"),
+                            )
+                            poses.append(analyze_posture_and_occlusion(kdict, self.model_name, box, mask))
+                except Exception as exc:
+                    warnings.append(f"RTMPose direct bbox pose_model call fell back to full pipeline ({exc}).")
 
-            for idx, box in enumerate(person_boxes):
-                best_iou, best_kps = 0.0, {}
-                for cb, ck in candidates:
-                    iou = compute_iou(box, cb)
-                    if iou > best_iou:
-                        best_iou, best_kps = iou, ck
-                mask = masks[idx] if masks and idx < len(masks) else None
-                if not best_kps or best_iou < 0.15:
-                    best_kps = self._estimate_from_silhouette(box, mask)
-                    warnings.append(f"RTMPose unmatched for person {idx}; used low-conf prior.")
-                poses.append(analyze_posture_and_occlusion(best_kps, self.model_name, box, mask))
+            if not direct_used:
+                # Fallback: full rtmlib call (internal detector + pose) matched via IoU
+                kpts_all, scores_all = self._model(image_bgr)
+                candidates = []
+                for pts, sc in zip(kpts_all, scores_all):
+                    pts_arr = np.asarray(pts)
+                    sc_arr = np.asarray(sc)
+                    valid = sc_arr > 0.20
+                    if valid.sum() < 3:
+                        continue
+                    xs, ys = pts_arr[valid, 0], pts_arr[valid, 1]
+                    cb = BBox(float(xs.min()), float(ys.min()), float(xs.max()), float(ys.max()))
+                    kdict = extract_wholebody_keypoints(
+                        pts_arr,
+                        sc_arr,
+                        include_foot=(self.backend == "rtmlib_wholebody"),
+                        include_face=(self.backend == "rtmlib_wholebody"),
+                    )
+                    candidates.append((cb, kdict))
+
+                for idx, box in enumerate(person_boxes):
+                    best_iou, best_kps = 0.0, {}
+                    for cb, ck in candidates:
+                        iou = compute_iou(box, cb)
+                        if iou > best_iou:
+                            best_iou, best_kps = iou, ck
+                    mask = masks[idx] if masks and idx < len(masks) else None
+                    if not best_kps or best_iou < 0.15:
+                        best_kps = self._estimate_from_silhouette(box, mask)
+                        warnings.append(f"RTMPose unmatched for person {idx}; used low-conf prior.")
+                    poses.append(analyze_posture_and_occlusion(best_kps, self.model_name, box, mask))
 
         elif self.backend == "hf_vitpose":
             import torch

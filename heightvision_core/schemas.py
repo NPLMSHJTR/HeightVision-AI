@@ -177,6 +177,21 @@ class HeadFootLocalization:
     weight_bearing_side: str = "both"  # both | left | right | unknown
     foot_vertical_asymmetry_px: float = 0.0
     cranial_scale_source: str = "unknown"
+    # Phase 03 fine-grained head/foot semantic & WholeBody landmark diagnostics
+    foot_state: str = "unknown"  # together_standing | apart_standing | mid_stride | single_foot_lifted | foot_occluded | trouser_covering_ankle | bottom_border_cropped | elevated_step_or_slope | unknown
+    shoe_type: str = "unknown"  # barefoot | sneaker_flat | high_heel | unknown
+    foot_orientation_deg: Optional[float] = None
+    ground_contact_verifiable: bool = True
+    left_heel_xy: Optional[Tuple[float, float]] = None
+    right_heel_xy: Optional[Tuple[float, float]] = None
+    left_toe_xy: Optional[Tuple[float, float]] = None
+    right_toe_xy: Optional[Tuple[float, float]] = None
+    head_pose_class: str = "unknown"  # frontal | profile_side | pitch_down | pitch_up | oblique | unknown
+    hair_category: str = "unknown"  # short_hair | long_or_curly_hair | hat_or_headgear | unknown
+    head_occluded: bool = False
+    head_failure_reason: Optional[str] = None
+    foot_failure_reason: Optional[str] = None
+    landmark_fusion_trace: Optional[Dict[str, Any]] = None
 
     pixel_height_raw: float = 0.0
     pixel_height_crown_to_sole: float = 0.0
@@ -208,6 +223,20 @@ class HeadFootLocalization:
             "weight_bearing_side": self.weight_bearing_side,
             "foot_vertical_asymmetry_px": round(float(self.foot_vertical_asymmetry_px), 2),
             "cranial_scale_source": self.cranial_scale_source,
+            "foot_state": self.foot_state,
+            "shoe_type": self.shoe_type,
+            "foot_orientation_deg": round(float(self.foot_orientation_deg), 2) if self.foot_orientation_deg is not None else None,
+            "ground_contact_verifiable": bool(self.ground_contact_verifiable),
+            "left_heel": _pt(self.left_heel_xy),
+            "right_heel": _pt(self.right_heel_xy),
+            "left_toe": _pt(self.left_toe_xy),
+            "right_toe": _pt(self.right_toe_xy),
+            "head_pose_class": self.head_pose_class,
+            "hair_category": self.hair_category,
+            "head_occluded": bool(self.head_occluded),
+            "head_failure_reason": self.head_failure_reason,
+            "foot_failure_reason": self.foot_failure_reason,
+            "landmark_fusion_trace": self.landmark_fusion_trace,
             "pixel_height_raw": round(float(self.pixel_height_raw), 2),
             "pixel_height_crown_to_sole": round(float(self.pixel_height_crown_to_sole), 2),
             "manually_adjusted": bool(self.manually_adjusted),
@@ -534,6 +563,9 @@ class PersonMeasurementOutput:
     depth_analysis: Optional[Dict[str, Any]] = None
     fusion_trace: Optional[Dict[str, Any]] = None
     relative_pixel_height: float = 0.0
+    # Phase 03 structured Mode A geometry audit & Mode B estimation metadata
+    geometry_audit: Optional[Dict[str, Any]] = None
+    mode_b_metadata: Optional[Dict[str, Any]] = None
 
     def to_phase02_dict(self) -> Dict[str, Any]:
         """Exact Phase 02 Section 9 unified measurement protocol."""
@@ -591,6 +623,8 @@ class PersonMeasurementOutput:
             "depth_analysis": self.depth_analysis,
             "fusion_trace": self.fusion_trace,
             "relative_pixel_height": round(float(self.relative_pixel_height), 2),
+            "geometry_audit": self.geometry_audit,
+            "mode_b_metadata": self.mode_b_metadata,
         })
         return d
 

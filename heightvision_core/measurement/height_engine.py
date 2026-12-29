@@ -22,6 +22,7 @@ import numpy as np
 from heightvision_core.evaluation.evaluator import ConformalIntervalCalibrator
 from heightvision_core.fusion.model_fusion import ModelFusionEngine
 from heightvision_core.geometry.camera_geometry import CameraGeometryEngine, criminisi_single_view_height, warp_point
+from heightvision_core.measurement.mode_b_estimator import AllometricModeBEstimator, ModeBEstimateOutput
 from heightvision_core.quality.quality_engine import MeasurementQualityEngine
 from heightvision_core.schemas import (
     BBox,
@@ -170,11 +171,13 @@ class HeightMeasurementEngine:
         quality_engine: Optional[MeasurementQualityEngine] = None,
         conformal_calibrator: Optional[ConformalIntervalCalibrator] = None,
         subtract_shoe_sole: bool = False,
+        mode_b_estimator: Optional[AllometricModeBEstimator] = None,
     ) -> None:
         self.fusion = fusion_engine or ModelFusionEngine()
         self.quality = quality_engine or MeasurementQualityEngine()
         self.conformal_calibrator = conformal_calibrator
         self.subtract_shoe_sole = subtract_shoe_sole
+        self.mode_b_estimator = mode_b_estimator or AllometricModeBEstimator()
 
     def measure_person(
         self,
@@ -270,10 +273,19 @@ class HeightMeasurementEngine:
         # --- Track A: Reference-Calibrated Estimators ---
         calibrated_usable = False
         calibration_basis_parts: List[str] = []
-        # Pre-compute anthropometric visual prior for independent 3-way physical sanity cross-validation
-        anthro_est, anthro_unc, anthro_detail = self._estimate_anthropometric_visual_prior(
-            pose, head_foot, person_h_rect
+        # Pre-compute principled Mode B allometric prior (replaces broken Phase 02.2 30.5/ratio heuristic)
+        mode_b_out: ModeBEstimateOutput = self.mode_b_estimator.estimate(
+            pose=pose,
+            head_foot=head_foot,
+            person_h_px=person_h_rect,
+            box=box,
+            seg=seg,
+            geometry=geometry,
+            depth=depth,
         )
+        anthro_est = mode_b_out.estimated_height_cm
+        anthro_unc = mode_b_out.uncertainty_cm
+        anthro_detail = mode_b_out.to_dict()
         cross_val_report: Dict[str, Any] = {
             "status": depth.cross_validation_status,
             "floating_feet_suspected": bool(depth.floating_feet_suspected),
@@ -382,8 +394,18 @@ class HeightMeasurementEngine:
                     cross_val_report["criminisi_height_cm"] = round(h_crim_probe, 2)
 
             # Independent 3-Way Cross-Validation: PnP vs Raw Monocular Depth vs Criminisi (+ Anthropometric Floor Guard)
-            floating_feet_conflict = bool(depth.floating_feet_suspected)
-            severe_geometry_conflict = (depth.cross_validation_status == "severe_conflict")
+            floating_feet_conflict = bool(depth.floating_feet_suspected) or (
+                head_foot.foot_state == "elevated_step_or_slope"
+            )
+            severe_geometry_conflict = (depth.cross_validation_status == "severe_conflict") or (
+                head_foot.foot_state == "elevated_step_or_slope" and ref_on_ground
+            )
+            if not head_foot.ground_contact_verifiable and head_foot.foot_state != "elevated_step_or_slope":
+                warnings.append(
+                    f"足部地面接触点不可验证（foot_state={head_foot.foot_state}, reason={head_foot.foot_failure_reason}），"
+                    "禁止作为高精度 Mode A 标定结果。"
+                )
+                same_plane = False
 
             # Check 1: Criminisi floor-assumed depth ratio vs independent raw monocular depth ratio
             mono_informative = depth.cross_validation_status != "monocular_depth_uninformative"
@@ -657,12 +679,12 @@ class HeightMeasurementEngine:
         elif fusion_trace.fused_height_cm is not None:
             final_mode = "ai_visual_estimation"
             status = "estimated_only"
-            cal_basis = "无可靠物理参照物或深度平面不可标定，基于人体比例统计先验与单目视觉特征进行估算。"
-            ai_disclaimer = (
-                "【AI视觉估算提示】当前结果属于基于人体视觉特征与统计先验的 B 模式估算，未经物理尺寸标定，"
-                "受个体头身比差异、相机焦距未知和视角影响较大，不适合作为精确测量依据！"
+            cal_basis = (
+                f"无可靠物理参照物或深度平面不可标定，采用 Mode B 异速比例贝叶斯估算 "
+                f"({mode_b_out.estimation_method}, prior={mode_b_out.prior_source})。"
             )
-            warnings.append("当前为 B 模式 AI 视觉估算，未经过真实物理参照物标定。")
+            ai_disclaimer = mode_b_out.disclaimer
+            warnings.append("当前为 B 模式 AI 视觉估算（LOW_CONFIDENCE_ESTIMATE），未经过真实物理参照物标定，不适合作为精确测量依据。")
         else:
             final_mode = "rejected"
             status = "rejected"
@@ -709,10 +731,12 @@ class HeightMeasurementEngine:
         # otherwise use conservative geometric propagation interval (explicitly flagged uncalibrated!).
         if est_h is not None and self.conformal_calibrator is not None and self.conformal_calibrator.is_fitted and final_mode == "reference_calibrated":
             pred_interval = self.conformal_calibrator.predict_interval(est_h, est_unc)
+        elif est_h is not None and final_mode == "ai_visual_estimation" and mode_b_out.prediction_interval_cm is not None and len([r for r in fusion_trace.raw_predictions if r.accepted]) == 1:
+            pred_interval = mode_b_out.prediction_interval_cm
         else:
             interval_half = float(max(2.5, 1.96 * est_unc * (1.45 - 0.35 * quality_eval.overall_score)))
             if final_mode == "ai_visual_estimation":
-                interval_half = max(interval_half, 11.0)
+                interval_half = max(interval_half, 13.5)
             pred_interval = (
                 (round(est_h - interval_half, 2), round(est_h + interval_half, 2))
                 if est_h is not None
@@ -770,6 +794,7 @@ class HeightMeasurementEngine:
             depth_analysis=depth.to_dict(),
             fusion_trace=fusion_trace.to_dict(),
             relative_pixel_height=person_h_raw,
+            mode_b_metadata=mode_b_out.to_dict() if final_mode == "ai_visual_estimation" else None,
         )
 
     @staticmethod
@@ -778,58 +803,9 @@ class HeightMeasurementEngine:
         head_foot: HeadFootLocalization,
         person_h_px: float,
     ) -> Tuple[Optional[float], float, Dict[str, Any]]:
-        """Uncalibrated Mode-C estimator from head-to-stature & limb proportions (adult statistical prior)."""
-        kps = pose.keypoints
-        if person_h_px < 40.0 or head_foot.head_top_xy is None:
-            return None, 15.0, {}
-
-        # Adult cranial height (crown to chin/eye) has much smaller population CV (~5%) than total height:
-        # Mean crown-to-eye distance in adults ~ 11.2 cm; crown-to-shoulder ~ 30.2 cm.
-        estimates: List[float] = []
-        details: Dict[str, Any] = {}
-
-        eyes = [kps[n] for n in ("left_eye", "right_eye") if n in kps and kps[n].confidence >= 0.30]
-        shoulders = [kps[n] for n in ("left_shoulder", "right_shoulder") if n in kps and kps[n].confidence >= 0.30]
-        hips = [kps[n] for n in ("left_hip", "right_hip") if n in kps and kps[n].confidence >= 0.30]
-
-        if eyes:
-            eye_y = float(np.mean([e.y for e in eyes]))
-            crown_to_eye = eye_y - head_foot.head_top_xy[1]
-            if 0.035 * person_h_px <= crown_to_eye <= 0.11 * person_h_px:
-                # Head-body ratio prior: typical adult head-to-eye is ~11.2cm, scaled mildly with observed ratio
-                h_from_head = 11.2 * (person_h_px / crown_to_eye)
-                h_from_head = float(np.clip(h_from_head, 125.0, 215.0))
-                estimates.append(h_from_head)
-                details["crown_to_eye_px"] = round(crown_to_eye, 2)
-                details["head_ratio_est_cm"] = round(h_from_head, 2)
-
-        if shoulders:
-            sh_y = float(np.mean([s.y for s in shoulders]))
-            crown_to_sh = sh_y - head_foot.head_top_xy[1]
-            if 0.12 * person_h_px <= crown_to_sh <= 0.25 * person_h_px:
-                # Mean adult crown-to-acromion vertical drop ~ 30.5 cm
-                h_from_sh = 30.5 * (person_h_px / crown_to_sh)
-                h_from_sh = float(np.clip(h_from_sh, 130.0, 210.0))
-                estimates.append(h_from_sh)
-                details["crown_to_shoulder_px"] = round(crown_to_sh, 2)
-                details["shoulder_ratio_est_cm"] = round(h_from_sh, 2)
-
-        if shoulders and hips:
-            sh_y = float(np.mean([s.y for s in shoulders]))
-            hip_y = float(np.mean([hp.y for hp in hips]))
-            torso_px = hip_y - sh_y
-            leg_ratio = (head_foot.foot_bottom_xy[1] - hip_y) / max(1.0, person_h_px) if head_foot.foot_bottom_xy else 0.5
-            details["leg_to_height_ratio"] = round(leg_ratio, 4)
-            if torso_px > 10.0:
-                details["torso_to_height_ratio"] = round(torso_px / person_h_px, 4)
-
-        if not estimates:
-            return None, 15.0, details
-
-        # Regularize toward population prior (169.5 cm) so noisy single-image proportions don't explode
-        raw_med = float(np.median(estimates))
-        shrunk = 0.65 * raw_med + 0.35 * 169.5
-        return float(shrunk), 9.5, details
+        """Phase 03 wrapper delegating to principled `AllometricModeBEstimator`."""
+        out = AllometricModeBEstimator().estimate(pose=pose, head_foot=head_foot, person_h_px=person_h_px)
+        return out.estimated_height_cm, out.uncertainty_cm, out.to_dict()
 
 
 def build_multi_person_comparison(

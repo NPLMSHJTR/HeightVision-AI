@@ -809,3 +809,152 @@ class HeightEvaluationEngine:
             "per_sample_json": raw_json_path,
             "summary_json": summary_json_path,
         }
+
+
+def evaluate_wholebody_landmark_localization(
+    records: List[Dict[str, Any]],
+    image_resolution: Optional[Tuple[int, int]] = None,
+    protocol_note: str = "Euclidean 2D pixel distance vs GT; P95 target <= 10px at noted resolution",
+    false_landmark_thresh_px: float = 25.0,
+) -> Dict[str, Any]:
+    """Phase 03 Section 8 landmark localization evaluator (Head Top, Heel, Toe, Occlusion & False Landmarks)."""
+    def _euclid_errs(pred_key: str, gt_key: str) -> List[float]:
+        errs: List[float] = []
+        for r in records:
+            p = r.get(pred_key)
+            g = r.get(gt_key)
+            if p is not None and g is not None:
+                errs.append(float(math.hypot(float(p[0]) - float(g[0]), float(p[1]) - float(g[1]))))
+        return errs
+
+    def _summarize(errs: List[float]) -> Dict[str, Any]:
+        if not errs:
+            return {"count": 0, "mae_px": None, "median_px": None, "p90_px": None, "p95_px": None, "target_p95_le_10px_met": None}
+        arr = np.asarray(errs, dtype=np.float64)
+        p95 = float(np.percentile(arr, 95))
+        return {
+            "count": int(len(arr)),
+            "mae_px": round(float(np.mean(arr)), 3),
+            "median_px": round(float(np.median(arr)), 3),
+            "p90_px": round(float(np.percentile(arr, 90)), 3),
+            "p95_px": round(p95, 3),
+            "target_p95_le_10px_met": bool(p95 <= 10.0),
+        }
+
+    head_errs = _euclid_errs("pred_head_xy", "gt_head_xy")
+    foot_errs = _euclid_errs("pred_foot_xy", "gt_foot_xy")
+    heel_errs = _euclid_errs("pred_heel_xy", "gt_heel_xy")
+    toe_errs = _euclid_errs("pred_toe_xy", "gt_toe_xy")
+
+    # Occlusion Detection Rate: among records with gt_occluded=True, how many were flagged pred_occluded=True
+    gt_occ = [r for r in records if r.get("gt_occluded") is True]
+    occ_tp = sum(1 for r in gt_occ if r.get("pred_occluded") is True)
+    occ_det_rate = round(occ_tp / len(gt_occ), 4) if gt_occ else None
+
+    # False Landmark Rate: landmarks predicted on occluded targets OR exceeding false_landmark_thresh_px
+    all_checked = head_errs + foot_errs + heel_errs + toe_errs
+    false_from_dist = sum(1 for e in all_checked if e > false_landmark_thresh_px)
+    false_on_occluded = sum(
+        1 for r in records
+        if r.get("gt_landmark_absent") is True and r.get("pred_landmark_emitted") is True
+    )
+    total_lm_checks = len(all_checked) + sum(1 for r in records if r.get("gt_landmark_absent") is True)
+    false_lm_rate = round((false_from_dist + false_on_occluded) / total_lm_checks, 4) if total_lm_checks > 0 else 0.0
+
+    return {
+        "image_resolution": list(image_resolution) if image_resolution else None,
+        "protocol_note": protocol_note,
+        "head_top": _summarize(head_errs),
+        "foot_bottom": _summarize(foot_errs),
+        "heel": _summarize(heel_errs),
+        "toe": _summarize(toe_errs),
+        "occlusion_detection_rate": occ_det_rate,
+        "gt_occluded_count": len(gt_occ),
+        "false_landmark_rate": false_lm_rate,
+        "false_landmark_threshold_px": false_landmark_thresh_px,
+    }
+
+
+def evaluate_rejection_safety(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Phase 03 Section 8 rejection safety metrics (Correct Rejection Rate, False Pass Rate, Reason Distribution).
+
+    Each record expects:
+      - `should_reject`: bool (ground-truth whether sample is physically unmeasurable / must be rejected)
+      - `was_rejected`: bool (whether pipeline rejected it)
+      - `rejection_reason`: Optional[str]
+      - `condition`: str
+    """
+    must_reject = [r for r in records if bool(r.get("should_reject"))]
+    valid_meas = [r for r in records if not bool(r.get("should_reject"))]
+
+    tp_rej = sum(1 for r in must_reject if bool(r.get("was_rejected")))
+    false_pass = sum(1 for r in must_reject if not bool(r.get("was_rejected")))
+    false_rej = sum(1 for r in valid_meas if bool(r.get("was_rejected")))
+
+    reason_dist: Dict[str, int] = {}
+    by_cond: Dict[str, Dict[str, int]] = {}
+    for r in records:
+        cond = str(r.get("condition") or "unspecified")
+        c = by_cond.setdefault(cond, {"total": 0, "should_reject": 0, "was_rejected": 0, "false_pass": 0})
+        c["total"] += 1
+        if r.get("should_reject"):
+            c["should_reject"] += 1
+            if not r.get("was_rejected"):
+                c["false_pass"] += 1
+        if r.get("was_rejected"):
+            c["was_rejected"] += 1
+            rk = str(r.get("rejection_reason") or "unspecified_rejection")
+            reason_dist[rk] = reason_dist.get(rk, 0) + 1
+
+    return {
+        "total_samples": len(records),
+        "must_reject_count": len(must_reject),
+        "valid_measurable_count": len(valid_meas),
+        "correct_rejection_count": tp_rej,
+        "correct_rejection_rate": round(tp_rej / len(must_reject), 4) if must_reject else None,
+        "false_pass_count": false_pass,
+        "false_pass_rate": round(false_pass / len(must_reject), 4) if must_reject else None,
+        "false_rejection_on_valid_count": false_rej,
+        "false_rejection_on_valid_rate": round(false_rej / len(valid_meas), 4) if valid_meas else None,
+        "rejection_reason_distribution": reason_dist,
+        "by_condition": by_cond,
+    }
+
+
+def evaluate_five_domain_suite(
+    synthetic_3d: Optional[List[EvaluationSample]] = None,
+    real_photo_mode_a: Optional[List[EvaluationSample]] = None,
+    real_photo_mode_b: Optional[List[EvaluationSample]] = None,
+    multiview_3d: Optional[List[EvaluationSample]] = None,
+    complex_pose_occlusion: Optional[List[EvaluationSample]] = None,
+) -> Dict[str, Any]:
+    """Phase 03 Section 8 strict 5-domain isolated evaluation report.
+
+    NEVER mixes cross-domain MAE across synthetic, real Mode A, real Mode B, multiview, and occlusion domains!
+    """
+    ev = HeightEvaluationEngine()
+
+    def _eval_domain(name: str, items: Optional[List[EvaluationSample]]) -> Dict[str, Any]:
+        if not items:
+            return {"domain": name, "status": "no_samples_available", "count": 0, "mae_cm": None, "rmse_cm": None}
+        labeled = [s for s in items if s.actual_height_cm is not None]
+        return {
+            "domain": name,
+            "status": "evaluated" if labeled else "unlabeled_qualitative_only",
+            "total_input_samples": len(items),
+            "unlabeled_excluded": len(items) - len(labeled),
+            **ev._compute_regression_stats(labeled),
+            "head_foot_localization": compute_head_foot_localization_metrics(items),
+        }
+
+    return {
+        "policy": "STRICT_FIVE_DOMAIN_ISOLATION_NO_CROSS_DOMAIN_COMBINED_MAE",
+        "cross_domain_combined_mae_cm": None,
+        "domains": {
+            "1_synthetic_3d": _eval_domain("synthetic_3d", synthetic_3d),
+            "2_real_photo_mode_a": _eval_domain("real_photo_mode_a", real_photo_mode_a),
+            "3_real_photo_mode_b": _eval_domain("real_photo_mode_b", real_photo_mode_b),
+            "4_multiview_3d": _eval_domain("multiview_3d", multiview_3d),
+            "5_complex_pose_occlusion": _eval_domain("complex_pose_occlusion", complex_pose_occlusion),
+        },
+    }
