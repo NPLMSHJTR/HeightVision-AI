@@ -1,0 +1,11 @@
+﻿case_id,gt_height_cm,estimated_height_cm,abs_err_cm,mode,rejection_reason,ba_reproj_px,dlt_reproj_px,sampson_px,ray_skew_cm,contour_consistency,dropped_views,sync_skew_flagged,scale_verified,covered
+mv01_2cam_clean,172.0,172.33,0.33,multiview_geometry,,0.1236,0.1236,0.1759,0.035,,,False,True,True
+mv02_3cam_hetero_focal,165.0,164.77,0.23,multiview_geometry,,0.5624,0.5621,0.6847,0.184,,,False,True,True
+mv03_4cam_contour_fusion,181.0,180.93,0.07,multiview_geometry,,0.8571,0.8568,0.7343,0.268,1.0,,False,True,True
+mv04_3cam_high_noise,176.0,176.57,0.57,multiview_geometry,,1.7552,1.8282,1.7553,0.58,,,False,True,True
+mv05_3cam_view2_occluded_autodrop,169.0,168.4,0.6,multiview_geometry,,0.7667,0.7666,1.0913,0.219,,cam_2:epipolar_outlier(16.6px),False,True,True
+mv06_4cam_view1_occluded_autodrop,184.0,184.12,0.12,multiview_geometry,,1.2067,1.2067,0.7786,0.39,,cam_1:epipolar_outlier(14.7px),False,True,True
+mv07_3cam_mild_sync_skew_95ms,170.0,170.14,0.14,multiview_geometry,,0.3552,0.3553,0.2965,0.111,,,True,True,True
+mv08_2cam_severe_motion_reject,175.0,186.79,11.79,multiview_geometry,,1.1706,1.1873,1.6793,0.365,,,False,True,False
+mv09_unscaled_sfm_must_reject,173.0,,,rejected,missing_absolute_metric_scale_sfm_rejected,0.0,0.0,0.0,0.0,,,False,False,
+mv10_tall_subject_4cam,192.0,192.17,0.17,multiview_geometry,,1.388,1.4078,1.1749,0.427,1.0,,False,True,True

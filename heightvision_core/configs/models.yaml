@@ -1,6 +1,6 @@
-# HeightVision AI — Phase 03 Model Registry, Hardware Profiles & Dual-GPU Scheduler Config
-version: "0.3.0"
-phase: "phase_03"
+# HeightVision AI — Phase 04 Model Registry, Hardware Profiles, Multi-View & Reliability Config
+version: "0.4.0"
+phase: "phase_04"
 
 # Game-style hardware tier runtime profiles aligned with UnifiedInferenceScheduler
 runtime_profiles:
@@ -81,8 +81,32 @@ real_world_geometry:
   max_reference_tilt_deg: 42.0
   max_camera_pitch_deg: 28.0
   max_camera_roll_deg: 18.0
+  max_floor_slope_deg: 2.5
   homography_coplanar_only: true
   require_grounded_ref_for_camera_height: true
+  analytical_error_propagation: true
+
+multiview_mode_c:
+  engine: "MultiViewHeightMeasurementEngine"
+  solver: "pure_numpy_dlt_plus_huber_lm_bundle_adjustment"
+  require_verified_absolute_scale: true
+  reject_unscaled_sfm: true
+  max_reproj_px: 6.0
+  max_sampson_px: 10.0
+  max_sync_skew_ms: 80.0
+  auto_drop_epipolar_outlier_min_views: 3
+
+reliability_engine:
+  engine: "MeasurementReliabilityEngine"
+  sub_factors: 8
+  calibration_method: "pava_isotonic_validation_only"
+  tiers: ["HIGH_CONFIDENCE", "MEDIUM_CONFIDENCE", "LOW_CONFIDENCE", "UNRELIABLE", "REJECTED"]
+
+desktop_api:
+  facade: "HeightVisionDesktopAPI"
+  api_version: "0.4.0-experimental"
+  verified_local_rtx4060_zero_leak_mb: 0.0
+  verified_colab_t4_zero_leak_mb: 0.0
 
 models:
   detection:

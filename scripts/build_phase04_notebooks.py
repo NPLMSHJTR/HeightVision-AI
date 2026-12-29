@@ -63,6 +63,7 @@ pkgs = [
     "PyYAML",
     "pytest",
 ]
+subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "onnxruntime"], check=False)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
 try:
     import onnxruntime as ort
@@ -224,14 +225,20 @@ val_rel_scores, val_abs_errs = [], []
 for r in mgr.get_split("val", require_height_label=True):
     im = cv2.imread(r.image_path)
     meta = json.loads(r.notes)
-    out = pipe.analyze(im, image_id=r.image_id, user_reference=_build_user_ref(r, meta), camera_intrinsics=r.camera_intrinsics)
-    p = out.persons[0] if out.persons else None
+    out_art = pipe.analyze_with_artifacts(im, image_id=r.image_id, user_reference=_build_user_ref(r, meta), camera_intrinsics=r.camera_intrinsics)
+    p = out_art.frame_result.persons[0] if out_art.frame_result.persons else None
     if p and p.estimated_height_cm is not None and p.measurement_mode == "reference_calibrated":
         ae = abs(p.estimated_height_cm - r.actual_height_cm)
         val_res.append(ae)
         val_sig.append(float((p.fusion_trace or {}).get("fused_uncertainty_cm") or 2.0))
         ra_v = rel_eng.evaluate(
             measurement_mode=p.measurement_mode,
+            seg=out_art.segs[0] if out_art.segs else None,
+            pose=out_art.poses[0] if out_art.poses else None,
+            head_foot=out_art.head_feet[0] if out_art.head_feet else None,
+            reference=out_art.primary_reference,
+            geometry=out_art.geometry,
+            depth=out_art.depths[0] if out_art.depths else None,
             prediction_interval_cm=p.prediction_interval_cm,
             raw_model_confidence=p.model_confidence,
         )
@@ -334,8 +341,15 @@ for img_id, recs in by_img.items():
             if stratum == "A_complete_standing_well_calibrated":
                 clean_foot_errs.append(f_err)
 
+        p_idx = art.frame_result.persons.index(p) if (p is not None and p in art.frame_result.persons) else -1
         ra = rel_eng.evaluate(
             measurement_mode=mode,
+            seg=art.segs[p_idx] if (0 <= p_idx < len(art.segs)) else None,
+            pose=art.poses[p_idx] if (0 <= p_idx < len(art.poses)) else None,
+            head_foot=art.head_feet[p_idx] if (0 <= p_idx < len(art.head_feet)) else None,
+            reference=art.primary_reference,
+            geometry=art.geometry,
+            depth=art.depths[p_idx] if (0 <= p_idx < len(art.depths)) else None,
             prediction_interval_cm=iv,
             raw_model_confidence=p.model_confidence if p else 0.0,
         )

@@ -1,0 +1,1904 @@
+{
+  "phase": "04",
+  "commit": "1dcd7c0",
+  "pytest_summary": "64 passed in 20.27s",
+  "hardware": {
+    "timestamp_utc": "2026-12-29T05:24:04.437000+00:00",
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "python_version": "3.13.18",
+    "python_executable": "/usr/bin/python3",
+    "cwd": "/content/heightvision_ai",
+    "opencv_version": "4.14.0",
+    "numpy_version": "2.4.6",
+    "pytorch_version": "2.14.1+cu130",
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "gpu_name": "Tesla T4",
+    "gpu_vram_total_mb": 14912.7,
+    "gpu_vram_free_mb": 14807.8,
+    "onnxruntime_version": "1.32.0",
+    "onnxruntime_providers": [
+      "AzureExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "ultralytics_version": "8.4.265",
+    "transformers_version": "5.24.1",
+    "is_google_colab": true,
+    "google_drive_mounted": false
+  },
+  "acceleration": {
+    "pytorch_cuda": true,
+    "compute_capability": [
+      7,
+      5
+    ],
+    "fp16_supported": true,
+    "bf16_supported": true,
+    "onnxruntime_cuda_ep": false,
+    "onnxruntime_providers": [
+      "AzureExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "tensorrt_available": false,
+    "tensorrt_version": null,
+    "onnxruntime_tensorrt_ep": false
+  },
+  "cross_domain_combined_mae_cm": null,
+  "five_domain_isolated": {
+    "1_synthetic_3d_overall": {
+      "total": 23,
+      "measured": 17,
+      "rejected": 6,
+      "success_rate": 0.7391,
+      "mae_cm": 2.218,
+      "rmse_cm": 3.073,
+      "median_ae_cm": 1.77,
+      "p90_cm": 3.742,
+      "p95_cm": 5.35,
+      "mean_bias_cm": -2.146,
+      "coverage_95": 0.9412,
+      "mean_interval_width_cm": 10.44
+    },
+    "1a_synthetic_group_a": {
+      "total": 7,
+      "measured": 6,
+      "rejected": 1,
+      "success_rate": 0.8571,
+      "mae_cm": 2.003,
+      "rmse_cm": 2.294,
+      "median_ae_cm": 1.62,
+      "p90_cm": 3.31,
+      "p95_cm": 3.805,
+      "mean_bias_cm": -2.003,
+      "coverage_95": 0.8333,
+      "mean_interval_width_cm": 9.67
+    },
+    "1b_synthetic_good_subset": {
+      "total": 8,
+      "measured": 7,
+      "rejected": 1,
+      "success_rate": 0.875,
+      "mae_cm": 2.17,
+      "rmse_cm": 2.439,
+      "median_ae_cm": 1.8,
+      "p90_cm": 3.622,
+      "p95_cm": 3.961,
+      "mean_bias_cm": -2.17,
+      "coverage_95": 0.8571,
+      "mean_interval_width_cm": 9.48
+    },
+    "2_real_photo_mode_a": {
+      "status": "no_public_ungated_stadiometer_calibrated_samples",
+      "count": 0,
+      "mae_cm": null,
+      "rmse_cm": null
+    },
+    "3_real_photo_mode_b_5variants": {
+      "count": 19,
+      "unique_persons": 19,
+      "person_id_isolation_verified": true,
+      "oof_folds": 5,
+      "variants": {
+        "1_raw_mode_b_legacy": {
+          "count": 19,
+          "mae_cm": 17.076,
+          "rmse_cm": 20.018,
+          "median_ae_cm": 20.55,
+          "mean_bias_cm": 11.836,
+          "p90_cm": 28.552,
+          "p95_cm": 29.691,
+          "interval_coverage_rate": 0.4737,
+          "mean_interval_width_cm": 36.0
+        },
+        "2_allometric_default": {
+          "count": 19,
+          "mae_cm": 10.272,
+          "rmse_cm": 12.023,
+          "median_ae_cm": 8.14,
+          "mean_bias_cm": 8.135,
+          "p90_cm": 17.476,
+          "p95_cm": 22.048,
+          "interval_coverage_rate": 0.7895,
+          "mean_interval_width_cm": 30.57
+        },
+        "3_bodym_aligned": {
+          "count": 19,
+          "mae_cm": 11.116,
+          "rmse_cm": 12.884,
+          "median_ae_cm": 8.94,
+          "mean_bias_cm": 9.173,
+          "p90_cm": 18.7,
+          "p95_cm": 23.277,
+          "interval_coverage_rate": 0.7368,
+          "mean_interval_width_cm": 30.5
+        },
+        "4_regularized_fusion": {
+          "count": 19,
+          "mae_cm": 10.695,
+          "rmse_cm": 12.449,
+          "median_ae_cm": 8.48,
+          "mean_bias_cm": 8.656,
+          "p90_cm": 18.092,
+          "p95_cm": 22.663,
+          "interval_coverage_rate": 0.7368,
+          "mean_interval_width_cm": 29.43
+        },
+        "5_person_isolated_calibrated": {
+          "count": 19,
+          "mae_cm": 6.866,
+          "rmse_cm": 9.284,
+          "median_ae_cm": 5.01,
+          "mean_bias_cm": -0.012,
+          "p90_cm": 14.554,
+          "p95_cm": 17.924,
+          "interval_coverage_rate": 0.9474,
+          "mean_interval_width_cm": 39.94
+        }
+      }
+    },
+    "4_multiview_mode_c": {
+      "total_cases": 10,
+      "measured_count": 9,
+      "rejected_count": 1,
+      "unscaled_sfm_rejected": true,
+      "severe_motion_rejected": false,
+      "mae_cm": 1.558,
+      "rmse_cm": 3.943,
+      "p95_cm": 7.314,
+      "coverage_95": 0.8889
+    },
+    "5_complex_pose_occlusion": {
+      "total": 6,
+      "measured": 1,
+      "rejected": 5,
+      "success_rate": 0.1667,
+      "mae_cm": 0.92,
+      "rmse_cm": 0.92,
+      "median_ae_cm": 0.92,
+      "p90_cm": 0.92,
+      "p95_cm": 0.92,
+      "mean_bias_cm": -0.92,
+      "coverage_95": 1.0,
+      "mean_interval_width_cm": 5.81
+    }
+  },
+  "rejection_safety": {
+    "must_reject_total": 6,
+    "correct_rejection_count": 6,
+    "correct_rejection_rate": 1.0,
+    "false_pass_count": 0,
+    "false_pass_rate": 0.0,
+    "false_rejection_on_valid_count": 0,
+    "t07_partial_occlusion": {
+      "mode": "rejected",
+      "rej": "below_knee_occlusion_ground_contact_invisible",
+      "est_cm": null,
+      "gt_cm": 175.0,
+      "below_knee_occluded": true,
+      "foot_state": "below_knee_occluded"
+    },
+    "t17_floating_feet_intact_head": {
+      "mode": "rejected",
+      "rej": "floating_feet_or_non_floor_contact_contradiction",
+      "est_cm": null,
+      "gt_cm": 175.5
+    }
+  },
+  "localization_1280x960": {
+    "image_resolution": [
+      1280,
+      960
+    ],
+    "all_23_scenes_head_top": {
+      "count": 23,
+      "mae_px": 26.819,
+      "median_px": 16.515,
+      "p90_px": 44.367,
+      "p95_px": 61.224,
+      "target_p95_le_10px_met": false
+    },
+    "all_23_scenes_foot_bottom": {
+      "count": 23,
+      "mae_px": 18.214,
+      "median_px": 11.403,
+      "p90_px": 46.37,
+      "p95_px": 53.409,
+      "target_p95_le_10px_met": false
+    },
+    "clean_group_a_head_top": {
+      "count": 7,
+      "mae_px": 12.454,
+      "median_px": 14.034,
+      "p90_px": 17.077,
+      "p95_px": 17.136,
+      "target_p95_le_10px_met": false
+    },
+    "clean_group_a_foot_bottom": {
+      "count": 7,
+      "mae_px": 17.225,
+      "median_px": 11.836,
+      "p90_px": 29.734,
+      "p95_px": 41.853,
+      "target_p95_le_10px_met": false
+    }
+  },
+  "mode_b_error_decomposition": {
+    "count": 19,
+    "by_height_bin": {
+      "160-170cm": {
+        "count": 8,
+        "mae_cm": 10.495,
+        "rmse_cm": 10.903,
+        "median_ae_cm": 9.72,
+        "mean_bias_cm": 10.495,
+        "p90_cm": 13.535,
+        "p95_cm": 15.198,
+        "interval_coverage_rate": 0.875,
+        "mean_interval_width_cm": 29.44
+      },
+      "170-180cm": {
+        "count": 6,
+        "mae_cm": 4.292,
+        "rmse_cm": 4.654,
+        "median_ae_cm": 4.1,
+        "mean_bias_cm": 1.982,
+        "p90_cm": 6.275,
+        "p95_cm": 7.028,
+        "interval_coverage_rate": 1.0,
+        "mean_interval_width_cm": 29.41
+      },
+      "<160cm": {
+        "count": 4,
+        "mae_cm": 20.263,
+        "rmse_cm": 20.67,
+        "median_ae_cm": 19.67,
+        "mean_bias_cm": 20.263,
+        "p90_cm": 24.841,
+        "p95_cm": 25.386,
+        "interval_coverage_rate": 0.0,
+        "mean_interval_width_cm": 29.47
+      },
+      ">=180cm": {
+        "count": 1,
+        "mae_cm": 12.44,
+        "rmse_cm": 12.44,
+        "median_ae_cm": 12.44,
+        "mean_bias_cm": -12.44,
+        "p90_cm": 12.44,
+        "p95_cm": 12.44,
+        "interval_coverage_rate": 1.0,
+        "mean_interval_width_cm": 29.36
+      }
+    },
+    "by_pose": {
+      "upright_frontal": {
+        "count": 19,
+        "mae_cm": 10.695,
+        "rmse_cm": 12.449,
+        "median_ae_cm": 8.48,
+        "mean_bias_cm": 8.656,
+        "p90_cm": 18.092,
+        "p95_cm": 22.663,
+        "interval_coverage_rate": 0.7368,
+        "mean_interval_width_cm": 29.43
+      }
+    },
+    "by_footwear": {
+      "high_heel": {
+        "count": 2,
+        "mae_cm": 8.445,
+        "rmse_cm": 8.445,
+        "median_ae_cm": 8.445,
+        "mean_bias_cm": 8.445,
+        "p90_cm": 8.473,
+        "p95_cm": 8.476,
+        "interval_coverage_rate": 1.0,
+        "mean_interval_width_cm": 29.4
+      },
+      "platform_thick_sole": {
+        "count": 14,
+        "mae_cm": 10.409,
+        "rmse_cm": 11.898,
+        "median_ae_cm": 9.49,
+        "mean_bias_cm": 7.641,
+        "p90_cm": 16.986,
+        "p95_cm": 18.881,
+        "interval_coverage_rate": 0.7143,
+        "mean_interval_width_cm": 29.44
+      },
+      "sneaker_flat": {
+        "count": 3,
+        "mae_cm": 13.53,
+        "rmse_cm": 16.534,
+        "median_ae_cm": 11.82,
+        "mean_bias_cm": 13.53,
+        "p90_cm": 23.108,
+        "p95_cm": 24.519,
+        "interval_coverage_rate": 0.6667,
+        "mean_interval_width_cm": 29.44
+      }
+    },
+    "by_perspective_risk": {
+      "low": {
+        "count": 19,
+        "mae_cm": 10.695,
+        "rmse_cm": 12.449,
+        "median_ae_cm": 8.48,
+        "mean_bias_cm": 8.656,
+        "p90_cm": 18.092,
+        "p95_cm": 22.663,
+        "interval_coverage_rate": 0.7368,
+        "mean_interval_width_cm": 29.43
+      }
+    },
+    "by_occlusion": {
+      "none": {
+        "count": 19,
+        "mae_cm": 10.695,
+        "rmse_cm": 12.449,
+        "median_ae_cm": 8.48,
+        "mean_bias_cm": 8.656,
+        "p90_cm": 18.092,
+        "p95_cm": 22.663,
+        "interval_coverage_rate": 0.7368,
+        "mean_interval_width_cm": 29.43
+      }
+    },
+    "by_proportion_tertile": {
+      "long_leg_ratio(>0.54)": {
+        "count": 12,
+        "mae_cm": 13.023,
+        "rmse_cm": 14.609,
+        "median_ae_cm": 12.13,
+        "mean_bias_cm": 10.95,
+        "p90_cm": 21.774,
+        "p95_cm": 23.934,
+        "interval_coverage_rate": 0.5833,
+        "mean_interval_width_cm": 29.46
+      },
+      "typical_leg_ratio": {
+        "count": 7,
+        "mae_cm": 6.703,
+        "rmse_cm": 7.403,
+        "median_ae_cm": 7.3,
+        "mean_bias_cm": 4.723,
+        "p90_cm": 9.932,
+        "p95_cm": 11.021,
+        "interval_coverage_rate": 1.0,
+        "mean_interval_width_cm": 29.39
+      }
+    }
+  },
+  "unique_data_footwear_audit_oi04": {
+    "platform_thick_sole": 16,
+    "high_heel": 2,
+    "sneaker_flat": 3
+  },
+  "bodym_train_stats": {
+    "n_subjects": 2018,
+    "gender_counts": {
+      "male": 1218,
+      "female": 800
+    },
+    "gender_balanced_height_mean_cm": 170.8019,
+    "height_cm": {
+      "n": 2018,
+      "mean": 172.15,
+      "std": 9.3266,
+      "median": 172.3985,
+      "p05": 156.8694,
+      "p95": 187.408
+    },
+    "shoulder_breadth_over_h": {
+      "n": 2018,
+      "mean": 0.208,
+      "std": 0.0105,
+      "median": 0.2078,
+      "p05": 0.1909,
+      "p95": 0.2258
+    },
+    "hip_width_est_over_h": {
+      "n": 2017,
+      "mean": 0.2121,
+      "std": 0.019,
+      "median": 0.2088,
+      "p05": 0.1897,
+      "p95": 0.2471
+    },
+    "shoulder_to_hip_width": {
+      "n": 2017,
+      "mean": 0.986,
+      "std": 0.0754,
+      "median": 0.9952,
+      "p05": 0.8502,
+      "p95": 1.0964
+    },
+    "leg_over_h": {
+      "n": 2018,
+      "mean": 0.4549,
+      "std": 0.0119,
+      "median": 0.455,
+      "p05": 0.4354,
+      "p95": 0.4744
+    },
+    "torso_over_h": {
+      "n": 2018,
+      "mean": 0.3772,
+      "std": 0.0131,
+      "median": 0.377,
+      "p05": 0.3565,
+      "p95": 0.3983
+    },
+    "arm_over_h": {
+      "n": 2018,
+      "mean": 0.2881,
+      "std": 0.0075,
+      "median": 0.2881,
+      "p05": 0.2761,
+      "p95": 0.3004
+    },
+    "allometric_ridge_model": {
+      "feature_names": [
+        "shoulder_breadth_over_h",
+        "shoulder_to_hip_width",
+        "leg_over_h",
+        "torso_over_h"
+      ],
+      "n_samples": 2018,
+      "intercept_cm": 172.15,
+      "feature_means": [
+        0.20804,
+        0.98587,
+        0.45493,
+        0.37718
+      ],
+      "feature_stds": [
+        0.01051,
+        0.07563,
+        0.01185,
+        0.01311
+      ],
+      "ridge_weights_cm_per_sd": [
+        -3.1763,
+        2.8953,
+        5.7327,
+        8.9627
+      ],
+      "l2_alpha": 50.0,
+      "train_mae_cm": 4.961,
+      "train_rmse_cm": 6.226,
+      "baseline_mean_only_mae_cm": 7.662,
+      "r2": 0.5544
+    },
+    "source": "Amazon BodyM AWS Open Data (CC BY-NC 4.0)",
+    "split": "train",
+    "urls": {
+      "measurements": "https://amazon-bodym.s3.us-west-2.amazonaws.com/train/measurements.csv",
+      "hwg_metadata": "https://amazon-bodym.s3.us-west-2.amazonaws.com/train/hwg_metadata.csv"
+    }
+  },
+  "conformal_val_calibration": {
+    "fitted": true,
+    "fitted_split": "val",
+    "calibration_n": 6,
+    "target_coverage": 0.95,
+    "scale_factor": 1.7679,
+    "additive_floor_cm": 1.038,
+    "val_residual_mean_cm": 2.625,
+    "val_residual_median_cm": 2.075,
+    "val_residual_max_cm": 5.94,
+    "anomalous_calibration_interval_warning": false
+  },
+  "reliability_calibration_val": {
+    "calibrated": true,
+    "source_label": "independent_val_n6",
+    "n_val": 6,
+    "spearman_reliability_vs_abs_error": 0.1429,
+    "val_mae_cm": 2.625,
+    "val_within_3cm_rate": 0.8333,
+    "val_within_5cm_rate": 0.8333
+  },
+  "reliability_test_pairs": [
+    {
+      "image_id": "t01_frontal_standing_ruler",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 1.8,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t02_side_standing_ruler",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 4.3,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t03_oblique_standing_a4",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 2.32,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t04_far_distance_ruler",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 1.26,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t14_ref_checkerboard",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 1.44,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t14_ref_doorframe",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 0.9,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t10_complex_background",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 3.17,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t16_diff_depth_ground",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 0.17,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t11_low_light",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 1.77,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t12_motion_blur_only",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 3.37,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t13a_pitch_only_11deg",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 1.82,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t13b_roll_only_6deg",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 2.37,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t13c_pitch_11deg_roll_4deg",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 1.74,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t15_suspended_a4_unknown_elev",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 9.55,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t_groupB_edge_cropped_person",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 0.92,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t06_multiperson_diff_depth",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 0.37,
+      "expected_err_cm": 1.99
+    },
+    {
+      "image_id": "t06_multiperson_diff_depth",
+      "tier": "REJECTED",
+      "reliability": 0.22,
+      "abs_err_cm": 0.44,
+      "expected_err_cm": 1.99
+    }
+  ],
+  "latency_ms": {
+    "mean": 720.8,
+    "p50": 655.88,
+    "p95": 960.55,
+    "torch_peak_vram_mb": 1054.6
+  },
+  "vram_lifecycle_t4": {
+    "loaded_snapshot": {
+      "cuda_available": true,
+      "gpu_name": "Tesla T4",
+      "total_mb": 14912.7,
+      "free_mb": 13193.8,
+      "used_mb": 1718.9,
+      "torch_allocated_mb": 913.3,
+      "torch_reserved_mb": 1454.0,
+      "source": "pytorch_cuda"
+    },
+    "after_unload_snapshot": {
+      "cuda_available": true,
+      "gpu_name": "Tesla T4",
+      "total_mb": 14912.7,
+      "free_mb": 14615.8,
+      "used_mb": 296.9,
+      "torch_allocated_mb": 32.0,
+      "torch_reserved_mb": 32.0,
+      "source": "pytorch_cuda"
+    },
+    "concurrent_leak_self_test": {
+      "cuda_available": true,
+      "gpu_name": "Tesla T4",
+      "cycles": 3,
+      "simulated_models_mb": [
+        450,
+        1080,
+        380,
+        2442
+      ],
+      "baseline_allocated_mb": 32.0,
+      "final_allocated_mb": 32.0,
+      "net_vram_drift_mb": 0.0,
+      "zero_leak_verified": true,
+      "cycle_logs": [
+        {
+          "cycle": 1,
+          "concurrent_live_mb": 4384.0,
+          "peak_allocated_mb": 4384.0,
+          "after_unload_mb": 32.0
+        },
+        {
+          "cycle": 2,
+          "concurrent_live_mb": 4384.0,
+          "peak_allocated_mb": 4384.0,
+          "after_unload_mb": 32.0
+        },
+        {
+          "cycle": 3,
+          "concurrent_live_mb": 4384.0,
+          "peak_allocated_mb": 4384.0,
+          "after_unload_mb": 32.0
+        }
+      ]
+    }
+  },
+  "synthetic_3d_per_sample": [
+    {
+      "image_id": "t01_frontal_standing_ruler",
+      "person_id": "test_subj_01",
+      "reporting_stratum": "A_complete_standing_well_calibrated",
+      "is_good_condition": true,
+      "actual_height_cm": 174.0,
+      "estimated_height_cm": 172.2,
+      "prediction_interval_cm": [
+        169.2,
+        175.2
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 17.194,
+      "foot_px_error": 12.077,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t02_side_standing_ruler",
+      "person_id": "test_subj_02",
+      "reporting_stratum": "A_complete_standing_well_calibrated",
+      "is_good_condition": true,
+      "actual_height_cm": 167.5,
+      "estimated_height_cm": 163.2,
+      "prediction_interval_cm": [
+        159.36,
+        167.03
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "single_foot_lifted",
+      "shoe_type": "high_heel",
+      "head_px_error": 6.325,
+      "foot_px_error": 9.752,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t03_oblique_standing_a4",
+      "person_id": "test_subj_03",
+      "reporting_stratum": "A_complete_standing_well_calibrated",
+      "is_good_condition": true,
+      "actual_height_cm": 178.0,
+      "estimated_height_cm": 175.68,
+      "prediction_interval_cm": [
+        168.9,
+        182.45
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 16.946,
+      "foot_px_error": 13.576,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t04_far_distance_ruler",
+      "person_id": "test_subj_04",
+      "reporting_stratum": "A_complete_standing_well_calibrated",
+      "is_good_condition": true,
+      "actual_height_cm": 181.0,
+      "estimated_height_cm": 179.74,
+      "prediction_interval_cm": [
+        175.74,
+        183.75
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 11.12,
+      "foot_px_error": 7.96,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t05_near_distance_ruler",
+      "person_id": "test_subj_05",
+      "reporting_stratum": "A_complete_standing_well_calibrated",
+      "is_good_condition": true,
+      "actual_height_cm": 162.0,
+      "estimated_height_cm": null,
+      "prediction_interval_cm": null,
+      "measurement_mode": "rejected",
+      "rejection_reason": "feet_cropped_at_bottom_border",
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.19,
+      "below_knee_occluded": false,
+      "foot_state": "bottom_border_cropped",
+      "shoe_type": "high_heel",
+      "head_px_error": 4.559,
+      "foot_px_error": 53.972,
+      "must_reject_p03": true,
+      "must_reject_p04": true
+    },
+    {
+      "image_id": "t14_ref_checkerboard",
+      "person_id": "test_subj_14",
+      "reporting_stratum": "A_complete_standing_well_calibrated",
+      "is_good_condition": true,
+      "actual_height_cm": 172.5,
+      "estimated_height_cm": 171.06,
+      "prediction_interval_cm": [
+        164.77,
+        177.35
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 16.999,
+      "foot_px_error": 11.836,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t14_ref_doorframe",
+      "person_id": "test_subj_15",
+      "reporting_stratum": "A_complete_standing_well_calibrated",
+      "is_good_condition": true,
+      "actual_height_cm": 168.0,
+      "estimated_height_cm": 167.1,
+      "prediction_interval_cm": [
+        161.98,
+        172.21
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 14.034,
+      "foot_px_error": 11.403,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t10_complex_background",
+      "person_id": "test_subj_10",
+      "reporting_stratum": "B_standard_calibrated",
+      "is_good_condition": true,
+      "actual_height_cm": 170.5,
+      "estimated_height_cm": 167.33,
+      "prediction_interval_cm": [
+        163.15,
+        171.5
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "single_foot_lifted",
+      "shoe_type": "high_heel",
+      "head_px_error": 2.778,
+      "foot_px_error": 10.756,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t16_diff_depth_ground",
+      "person_id": "test_subj_17",
+      "reporting_stratum": "B_standard_calibrated",
+      "is_good_condition": false,
+      "actual_height_cm": 182.0,
+      "estimated_height_cm": 182.17,
+      "prediction_interval_cm": [
+        175.1,
+        189.24
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 13.596,
+      "foot_px_error": 9.539,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t08_true_head_cropped_y0",
+      "person_id": "test_subj_08",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 176.0,
+      "estimated_height_cm": null,
+      "prediction_interval_cm": null,
+      "measurement_mode": "rejected",
+      "rejection_reason": "head_cropped_at_top_border;feet_cropped_at_bottom_border",
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.19,
+      "below_knee_occluded": false,
+      "foot_state": "bottom_border_cropped",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 49.719,
+      "foot_px_error": 15.687,
+      "must_reject_p03": true,
+      "must_reject_p04": true
+    },
+    {
+      "image_id": "t09_true_feet_cropped_bottom",
+      "person_id": "test_subj_09",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 173.0,
+      "estimated_height_cm": null,
+      "prediction_interval_cm": null,
+      "measurement_mode": "rejected",
+      "rejection_reason": "feet_cropped_at_bottom_border",
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.19,
+      "below_knee_occluded": false,
+      "foot_state": "bottom_border_cropped",
+      "shoe_type": "high_heel",
+      "head_px_error": 7.726,
+      "foot_px_error": 48.341,
+      "must_reject_p03": true,
+      "must_reject_p04": true
+    },
+    {
+      "image_id": "t17_floating_feet_intact_head",
+      "person_id": "test_subj_18",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 175.5,
+      "estimated_height_cm": null,
+      "prediction_interval_cm": null,
+      "measurement_mode": "rejected",
+      "rejection_reason": "floating_feet_or_non_floor_contact_contradiction",
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.19,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 17.101,
+      "foot_px_error": 12.592,
+      "must_reject_p03": true,
+      "must_reject_p04": true
+    },
+    {
+      "image_id": "t07_partial_occlusion",
+      "person_id": "test_subj_07",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 175.0,
+      "estimated_height_cm": null,
+      "prediction_interval_cm": null,
+      "measurement_mode": "rejected",
+      "rejection_reason": "below_knee_occlusion_ground_contact_invisible",
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.19,
+      "below_knee_occluded": true,
+      "foot_state": "below_knee_occluded",
+      "shoe_type": "unknown",
+      "head_px_error": 17.123,
+      "foot_px_error": 77.662,
+      "must_reject_p03": false,
+      "must_reject_p04": true
+    },
+    {
+      "image_id": "t11_low_light",
+      "person_id": "test_subj_11",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 177.5,
+      "estimated_height_cm": 175.73,
+      "prediction_interval_cm": [
+        172.78,
+        178.69
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "single_foot_lifted",
+      "shoe_type": "high_heel",
+      "head_px_error": 3.179,
+      "foot_px_error": 5.69,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t12_motion_blur_only",
+      "person_id": "test_subj_12",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 169.0,
+      "estimated_height_cm": 165.63,
+      "prediction_interval_cm": [
+        161.85,
+        169.41
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 17.207,
+      "foot_px_error": 9.144,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t13a_pitch_only_11deg",
+      "person_id": "test_subj_13a",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 176.5,
+      "estimated_height_cm": 174.68,
+      "prediction_interval_cm": [
+        171.5,
+        177.87
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 18.108,
+      "foot_px_error": 8.833,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t13b_roll_only_6deg",
+      "person_id": "test_subj_13b",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 174.5,
+      "estimated_height_cm": 172.13,
+      "prediction_interval_cm": [
+        168.46,
+        175.8
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "single_foot_lifted",
+      "shoe_type": "high_heel",
+      "head_px_error": 5.007,
+      "foot_px_error": 7.941,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t13c_pitch_11deg_roll_4deg",
+      "person_id": "test_subj_13c",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 176.5,
+      "estimated_height_cm": 174.76,
+      "prediction_interval_cm": [
+        171.56,
+        177.95
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "sneaker_flat",
+      "head_px_error": 13.812,
+      "foot_px_error": 9.927,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t15_suspended_a4_unknown_elev",
+      "person_id": "test_subj_16",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 179.5,
+      "estimated_height_cm": 169.95,
+      "prediction_interval_cm": [
+        154.7,
+        185.2
+      ],
+      "measurement_mode": "ai_visual_estimation",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 16.515,
+      "foot_px_error": 11.62,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t_groupB_edge_cropped_person",
+      "person_id": "test_subj_edge_01",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 171.0,
+      "estimated_height_cm": 170.08,
+      "prediction_interval_cm": [
+        167.18,
+        172.99
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "mid_stride",
+      "shoe_type": "sneaker_flat",
+      "head_px_error": 62.503,
+      "foot_px_error": 9.523,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t_groupE_non_standing_posture",
+      "person_id": "test_subj_nonstand_01",
+      "reporting_stratum": "C_extreme_stress",
+      "is_good_condition": false,
+      "actual_height_cm": 174.0,
+      "estimated_height_cm": null,
+      "prediction_interval_cm": null,
+      "measurement_mode": "rejected",
+      "rejection_reason": "non_standing_posture(sitting)",
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.19,
+      "below_knee_occluded": false,
+      "foot_state": "single_foot_lifted",
+      "shoe_type": "barefoot",
+      "head_px_error": 260.556,
+      "foot_px_error": 38.485,
+      "must_reject_p03": true,
+      "must_reject_p04": true
+    },
+    {
+      "image_id": "t06_multiperson_diff_depth",
+      "person_id": "test_subj_06a_near",
+      "reporting_stratum": "D_multiperson_diff_depth",
+      "is_good_condition": false,
+      "actual_height_cm": 165.0,
+      "estimated_height_cm": 164.63,
+      "prediction_interval_cm": [
+        158.11,
+        171.16
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "apart_standing",
+      "shoe_type": "platform_thick_sole",
+      "head_px_error": 22.959,
+      "foot_px_error": 13.756,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    },
+    {
+      "image_id": "t06_multiperson_diff_depth",
+      "person_id": "test_subj_06b_far",
+      "reporting_stratum": "D_multiperson_diff_depth",
+      "is_good_condition": false,
+      "actual_height_cm": 185.0,
+      "estimated_height_cm": 185.44,
+      "prediction_interval_cm": [
+        178.43,
+        192.46
+      ],
+      "measurement_mode": "reference_calibrated",
+      "rejection_reason": null,
+      "reliability_tier": "REJECTED",
+      "reliability_score": 0.22,
+      "below_knee_occluded": false,
+      "foot_state": "single_foot_lifted",
+      "shoe_type": "high_heel",
+      "head_px_error": 1.77,
+      "foot_px_error": 8.842,
+      "must_reject_p03": false,
+      "must_reject_p04": false
+    }
+  ],
+  "real_photo_mode_b_per_sample": [
+    {
+      "person_id": "ud_0_000",
+      "gt_height_cm": 159.0,
+      "rejected": false,
+      "raw_legacy_cm": 171.42,
+      "allometric_cm": 175.43,
+      "allometric_interval": [
+        160.14,
+        190.71
+      ],
+      "bodym_cm": 176.64,
+      "bodym_interval": [
+        161.39,
+        191.89
+      ],
+      "fusion_cm": 176.04,
+      "fusion_interval": [
+        161.31,
+        190.76
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5902
+    },
+    {
+      "person_id": "ud_1_001",
+      "gt_height_cm": 157.0,
+      "rejected": true,
+      "rejection_reason": "feet_cropped_at_bottom_border",
+      "shoe_type": "platform_thick_sole"
+    },
+    {
+      "person_id": "ud_2_002",
+      "gt_height_cm": 165.0,
+      "rejected": false,
+      "raw_legacy_cm": 162.37,
+      "allometric_cm": 173.14,
+      "allometric_interval": [
+        157.86,
+        188.43
+      ],
+      "bodym_cm": 173.82,
+      "bodym_interval": [
+        158.57,
+        189.07
+      ],
+      "fusion_cm": 173.48,
+      "fusion_interval": [
+        158.79,
+        188.17
+      ],
+      "shoe_type": "high_heel",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5377
+    },
+    {
+      "person_id": "ud_3_003",
+      "gt_height_cm": 152.0,
+      "rejected": false,
+      "raw_legacy_cm": 187.19,
+      "allometric_cm": 177.54,
+      "allometric_interval": [
+        162.25,
+        192.82
+      ],
+      "bodym_cm": 178.31,
+      "bodym_interval": [
+        163.06,
+        193.56
+      ],
+      "fusion_cm": 177.93,
+      "fusion_interval": [
+        163.23,
+        192.62
+      ],
+      "shoe_type": "sneaker_flat",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5449
+    },
+    {
+      "person_id": "ud_4_004",
+      "gt_height_cm": 176.0,
+      "rejected": false,
+      "raw_legacy_cm": 186.81,
+      "allometric_cm": 178.5,
+      "allometric_interval": [
+        163.21,
+        193.79
+      ],
+      "bodym_cm": 179.18,
+      "bodym_interval": [
+        163.93,
+        194.42
+      ],
+      "fusion_cm": 178.84,
+      "fusion_interval": [
+        164.15,
+        193.53
+      ],
+      "shoe_type": "sneaker_flat",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5905
+    },
+    {
+      "person_id": "ud_5_005",
+      "gt_height_cm": 159.0,
+      "rejected": false,
+      "raw_legacy_cm": 182.96,
+      "allometric_cm": 173.88,
+      "allometric_interval": [
+        158.6,
+        189.17
+      ],
+      "bodym_cm": 175.68,
+      "bodym_interval": [
+        160.43,
+        190.93
+      ],
+      "fusion_cm": 174.78,
+      "fusion_interval": [
+        160.0,
+        189.56
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5708
+    },
+    {
+      "person_id": "ud_6_006",
+      "gt_height_cm": 155.0,
+      "rejected": false,
+      "raw_legacy_cm": 183.42,
+      "allometric_cm": 176.66,
+      "allometric_interval": [
+        161.37,
+        191.94
+      ],
+      "bodym_cm": 177.94,
+      "bodym_interval": [
+        162.7,
+        193.19
+      ],
+      "fusion_cm": 177.3,
+      "fusion_interval": [
+        162.57,
+        192.03
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5788
+    },
+    {
+      "person_id": "ud_7_007",
+      "gt_height_cm": 161.0,
+      "rejected": false,
+      "raw_legacy_cm": 190.08,
+      "allometric_cm": 177.19,
+      "allometric_interval": [
+        161.9,
+        192.48
+      ],
+      "bodym_cm": 178.53,
+      "bodym_interval": [
+        163.29,
+        193.78
+      ],
+      "fusion_cm": 177.86,
+      "fusion_interval": [
+        163.13,
+        192.6
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5909
+    },
+    {
+      "person_id": "ud_8_008",
+      "gt_height_cm": 167.0,
+      "rejected": false,
+      "raw_legacy_cm": 192.38,
+      "allometric_cm": 177.23,
+      "allometric_interval": [
+        161.94,
+        192.51
+      ],
+      "bodym_cm": 178.69,
+      "bodym_interval": [
+        163.44,
+        193.94
+      ],
+      "fusion_cm": 177.96,
+      "fusion_interval": [
+        163.22,
+        192.71
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5762
+    },
+    {
+      "person_id": "ud_9_009",
+      "gt_height_cm": 165.0,
+      "rejected": false,
+      "raw_legacy_cm": 187.41,
+      "allometric_cm": 176.97,
+      "allometric_interval": [
+        161.68,
+        192.25
+      ],
+      "bodym_cm": 177.25,
+      "bodym_interval": [
+        162.0,
+        192.49
+      ],
+      "fusion_cm": 177.11,
+      "fusion_interval": [
+        162.43,
+        191.79
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5385
+    },
+    {
+      "person_id": "ud_10_010",
+      "gt_height_cm": 163.0,
+      "rejected": false,
+      "raw_legacy_cm": 183.55,
+      "allometric_cm": 173.96,
+      "allometric_interval": [
+        158.67,
+        189.24
+      ],
+      "bodym_cm": 175.68,
+      "bodym_interval": [
+        160.43,
+        190.93
+      ],
+      "fusion_cm": 174.82,
+      "fusion_interval": [
+        160.05,
+        189.6
+      ],
+      "shoe_type": "sneaker_flat",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5634
+    },
+    {
+      "person_id": "ud_11_011",
+      "gt_height_cm": 163.0,
+      "rejected": false,
+      "raw_legacy_cm": 145.61,
+      "allometric_cm": 169.72,
+      "allometric_interval": [
+        154.43,
+        185.0
+      ],
+      "bodym_cm": 170.87,
+      "bodym_interval": [
+        155.62,
+        186.12
+      ],
+      "fusion_cm": 170.3,
+      "fusion_interval": [
+        155.58,
+        185.02
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5365
+    },
+    {
+      "person_id": "ud_12_012",
+      "gt_height_cm": 165.0,
+      "rejected": false,
+      "raw_legacy_cm": 166.3,
+      "allometric_cm": 172.44,
+      "allometric_interval": [
+        157.16,
+        187.73
+      ],
+      "bodym_cm": 173.59,
+      "bodym_interval": [
+        158.34,
+        188.84
+      ],
+      "fusion_cm": 173.02,
+      "fusion_interval": [
+        158.3,
+        187.74
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5416
+    },
+    {
+      "person_id": "ud_13_013",
+      "gt_height_cm": 155.0,
+      "rejected": true,
+      "rejection_reason": "head_cropped_at_top_border",
+      "shoe_type": "platform_thick_sole"
+    },
+    {
+      "person_id": "ud_14_014",
+      "gt_height_cm": 172.0,
+      "rejected": false,
+      "raw_legacy_cm": 172.77,
+      "allometric_cm": 176.0,
+      "allometric_interval": [
+        160.71,
+        191.29
+      ],
+      "bodym_cm": 177.01,
+      "bodym_interval": [
+        161.76,
+        192.26
+      ],
+      "fusion_cm": 176.51,
+      "fusion_interval": [
+        161.8,
+        191.22
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.572
+    },
+    {
+      "person_id": "ud_15_015",
+      "gt_height_cm": 168.0,
+      "rejected": false,
+      "raw_legacy_cm": 192.74,
+      "allometric_cm": 175.88,
+      "allometric_interval": [
+        160.59,
+        191.17
+      ],
+      "bodym_cm": 176.94,
+      "bodym_interval": [
+        161.69,
+        192.19
+      ],
+      "fusion_cm": 176.41,
+      "fusion_interval": [
+        161.7,
+        191.12
+      ],
+      "shoe_type": "high_heel",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5334
+    },
+    {
+      "person_id": "ud_16_016",
+      "gt_height_cm": 175.0,
+      "rejected": false,
+      "raw_legacy_cm": 151.56,
+      "allometric_cm": 169.93,
+      "allometric_interval": [
+        154.64,
+        185.22
+      ],
+      "bodym_cm": 170.52,
+      "bodym_interval": [
+        155.27,
+        185.77
+      ],
+      "fusion_cm": 170.23,
+      "fusion_interval": [
+        155.54,
+        184.91
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5034
+    },
+    {
+      "person_id": "ud_17_017",
+      "gt_height_cm": 170.0,
+      "rejected": false,
+      "raw_legacy_cm": 192.14,
+      "allometric_cm": 177.01,
+      "allometric_interval": [
+        161.72,
+        192.3
+      ],
+      "bodym_cm": 178.54,
+      "bodym_interval": [
+        163.29,
+        193.79
+      ],
+      "fusion_cm": 177.78,
+      "fusion_interval": [
+        163.02,
+        192.53
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5976
+    },
+    {
+      "person_id": "ud_18_018",
+      "gt_height_cm": 190.0,
+      "rejected": false,
+      "raw_legacy_cm": 183.68,
+      "allometric_cm": 177.36,
+      "allometric_interval": [
+        162.07,
+        192.65
+      ],
+      "bodym_cm": 177.76,
+      "bodym_interval": [
+        162.52,
+        193.01
+      ],
+      "fusion_cm": 177.56,
+      "fusion_interval": [
+        162.88,
+        192.24
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5526
+    },
+    {
+      "person_id": "ud_19_019",
+      "gt_height_cm": 176.0,
+      "rejected": false,
+      "raw_legacy_cm": 176.02,
+      "allometric_cm": 173.41,
+      "allometric_interval": [
+        158.12,
+        188.7
+      ],
+      "bodym_cm": 174.26,
+      "bodym_interval": [
+        159.01,
+        189.51
+      ],
+      "fusion_cm": 173.84,
+      "fusion_interval": [
+        159.14,
+        188.54
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5278
+    },
+    {
+      "person_id": "ud_20_020",
+      "gt_height_cm": 172.0,
+      "rejected": false,
+      "raw_legacy_cm": 189.47,
+      "allometric_cm": 175.31,
+      "allometric_interval": [
+        160.02,
+        190.6
+      ],
+      "bodym_cm": 176.07,
+      "bodym_interval": [
+        160.82,
+        191.31
+      ],
+      "fusion_cm": 175.69,
+      "fusion_interval": [
+        161.0,
+        190.39
+      ],
+      "shoe_type": "platform_thick_sole",
+      "out_of_domain": false,
+      "leg_to_height_ratio": 0.5205
+    }
+  ],
+  "multiview_mode_c_per_sample": [
+    {
+      "case_id": "mv01_2cam_clean",
+      "gt_height_cm": 172.0,
+      "estimated_height_cm": 172.33,
+      "abs_err_cm": 0.33,
+      "mode": "multiview_geometry",
+      "rejection_reason": null,
+      "ba_reproj_px": 0.1236,
+      "dlt_reproj_px": 0.1236,
+      "sampson_px": 0.1759,
+      "ray_skew_cm": 0.035,
+      "contour_consistency": null,
+      "dropped_views": [],
+      "sync_skew_flagged": false,
+      "scale_verified": true,
+      "interval_cm": [
+        170.78,
+        173.87
+      ],
+      "covered": true
+    },
+    {
+      "case_id": "mv02_3cam_hetero_focal",
+      "gt_height_cm": 165.0,
+      "estimated_height_cm": 164.77,
+      "abs_err_cm": 0.23,
+      "mode": "multiview_geometry",
+      "rejection_reason": null,
+      "ba_reproj_px": 0.5624,
+      "dlt_reproj_px": 0.5621,
+      "sampson_px": 0.6847,
+      "ray_skew_cm": 0.184,
+      "contour_consistency": null,
+      "dropped_views": [],
+      "sync_skew_flagged": false,
+      "scale_verified": true,
+      "interval_cm": [
+        162.97,
+        166.57
+      ],
+      "covered": true
+    },
+    {
+      "case_id": "mv03_4cam_contour_fusion",
+      "gt_height_cm": 181.0,
+      "estimated_height_cm": 180.93,
+      "abs_err_cm": 0.07,
+      "mode": "multiview_geometry",
+      "rejection_reason": null,
+      "ba_reproj_px": 0.8571,
+      "dlt_reproj_px": 0.8568,
+      "sampson_px": 0.7343,
+      "ray_skew_cm": 0.268,
+      "contour_consistency": 1.0,
+      "dropped_views": [],
+      "sync_skew_flagged": false,
+      "scale_verified": true,
+      "interval_cm": [
+        178.95,
+        182.9
+      ],
+      "covered": true
+    },
+    {
+      "case_id": "mv04_3cam_high_noise",
+      "gt_height_cm": 176.0,
+      "estimated_height_cm": 176.57,
+      "abs_err_cm": 0.57,
+      "mode": "multiview_geometry",
+      "rejection_reason": null,
+      "ba_reproj_px": 1.7552,
+      "dlt_reproj_px": 1.8282,
+      "sampson_px": 1.7553,
+      "ray_skew_cm": 0.58,
+      "contour_consistency": null,
+      "dropped_views": [],
+      "sync_skew_flagged": false,
+      "scale_verified": true,
+      "interval_cm": [
+        174.07,
+        179.07
+      ],
+      "covered": true
+    },
+    {
+      "case_id": "mv05_3cam_view2_occluded_autodrop",
+      "gt_height_cm": 169.0,
+      "estimated_height_cm": 168.4,
+      "abs_err_cm": 0.6,
+      "mode": "multiview_geometry",
+      "rejection_reason": null,
+      "ba_reproj_px": 0.7667,
+      "dlt_reproj_px": 0.7666,
+      "sampson_px": 1.0913,
+      "ray_skew_cm": 0.219,
+      "contour_consistency": null,
+      "dropped_views": [
+        "cam_2:epipolar_outlier(16.6px)"
+      ],
+      "sync_skew_flagged": false,
+      "scale_verified": true,
+      "interval_cm": [
+        166.48,
+        170.32
+      ],
+      "covered": true
+    },
+    {
+      "case_id": "mv06_4cam_view1_occluded_autodrop",
+      "gt_height_cm": 184.0,
+      "estimated_height_cm": 184.12,
+      "abs_err_cm": 0.12,
+      "mode": "multiview_geometry",
+      "rejection_reason": null,
+      "ba_reproj_px": 1.2067,
+      "dlt_reproj_px": 1.2067,
+      "sampson_px": 0.7786,
+      "ray_skew_cm": 0.39,
+      "contour_consistency": null,
+      "dropped_views": [
+        "cam_1:epipolar_outlier(14.7px)"
+      ],
+      "sync_skew_flagged": false,
+      "scale_verified": true,
+      "interval_cm": [
+        181.94,
+        186.3
+      ],
+      "covered": true
+    },
+    {
+      "case_id": "mv07_3cam_mild_sync_skew_95ms",
+      "gt_height_cm": 170.0,
+      "estimated_height_cm": 170.14,
+      "abs_err_cm": 0.14,
+      "mode": "multiview_geometry",
+      "rejection_reason": null,
+      "ba_reproj_px": 0.3552,
+      "dlt_reproj_px": 0.3553,
+      "sampson_px": 0.2965,
+      "ray_skew_cm": 0.111,
+      "contour_consistency": null,
+      "dropped_views": [],
+      "sync_skew_flagged": true,
+      "scale_verified": true,
+      "interval_cm": [
+        165.17,
+        175.1
+      ],
+      "covered": true
+    },
+    {
+      "case_id": "mv08_2cam_severe_motion_reject",
+      "gt_height_cm": 175.0,
+      "estimated_height_cm": 186.79,
+      "abs_err_cm": 11.79,
+      "mode": "multiview_geometry",
+      "rejection_reason": null,
+      "ba_reproj_px": 1.1706,
+      "dlt_reproj_px": 1.1873,
+      "sampson_px": 1.6793,
+      "ray_skew_cm": 0.365,
+      "contour_consistency": null,
+      "dropped_views": [],
+      "sync_skew_flagged": false,
+      "scale_verified": true,
+      "interval_cm": [
+        184.63,
+        188.94
+      ],
+      "covered": false
+    },
+    {
+      "case_id": "mv09_unscaled_sfm_must_reject",
+      "gt_height_cm": 173.0,
+      "estimated_height_cm": null,
+      "abs_err_cm": null,
+      "mode": "rejected",
+      "rejection_reason": "missing_absolute_metric_scale_sfm_rejected",
+      "ba_reproj_px": 0.0,
+      "dlt_reproj_px": 0.0,
+      "sampson_px": 0.0,
+      "ray_skew_cm": 0.0,
+      "contour_consistency": null,
+      "dropped_views": [],
+      "sync_skew_flagged": false,
+      "scale_verified": false,
+      "interval_cm": null,
+      "covered": null
+    },
+    {
+      "case_id": "mv10_tall_subject_4cam",
+      "gt_height_cm": 192.0,
+      "estimated_height_cm": 192.17,
+      "abs_err_cm": 0.17,
+      "mode": "multiview_geometry",
+      "rejection_reason": null,
+      "ba_reproj_px": 1.388,
+      "dlt_reproj_px": 1.4078,
+      "sampson_px": 1.1749,
+      "ray_skew_cm": 0.427,
+      "contour_consistency": 1.0,
+      "dropped_views": [],
+      "sync_skew_flagged": false,
+      "scale_verified": true,
+      "interval_cm": [
+        189.88,
+        194.45
+      ],
+      "covered": true
+    }
+  ]
+}

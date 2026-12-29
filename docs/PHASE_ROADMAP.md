@@ -1,4 +1,4 @@
-# HeightVision AI — 完整分阶段研发路线与演进档案（Phase 01 → Phase 03 → Phase 04）
+# HeightVision AI — 完整分阶段研发路线与演进档案（Phase 01 → Phase 04 → Phase 05）
 
 本文件以时间顺序完整记录 **HeightVision AI** 每一阶段的研发目标、核心架构变更、在真实测试中发现并修复的深层 Bug、实测数据对比以及对应的代码/报告/Notebook 入口，便于研究者和开发者快速追溯完整演进脉络。
 
@@ -14,7 +14,8 @@
 | **Phase 02** | 代码审计与升级 | 17 passed | — | `23.63 / 40.30 cm` *(暴露3大Bug)* | 存在误拒/漏拒 | `0` 例 | 未激活（已纠偏如实报 CPU） |
 | **Phase 02.1** | `v0.2.1-experimental` | 29 passed | `3.33 / 4.20 cm` | `7.67 / 14.87 cm` | `t17` 漏检 (`+58.03 cm`) | `0` 例 (`2` 无标签排除) | 未激活 |
 | **Phase 02.2** | `v0.2.2-experimental` | 34 passed | `2.19 / 3.38 cm` | `4.84 / 6.53 cm` | `100%` (`t17` 拦截) | `21.64 cm` / `+21.45 cm` / `50.0%` | 独立实测 `127.42 ms` (`13.31×`) |
-| **Phase 03** | **`v0.3.0-experimental`** | **52 passed** | **`2.012 / 2.301 cm`** | **`2.531 / 3.523 cm`** *(↓47.7%)* | **`100.0%` (`5/5`, 误放行 `0%`)** | **`9.330 cm` / `+6.596 cm` / `95.0%`** *(BodyM对齐 `9.699 cm`)* | **正式接入融合 `101.39 ms` (`0.0000 px`)** |
+| **Phase 03** | `v0.3.0-experimental` | 52 passed | `2.012 / 2.301 cm` | `2.531 / 3.523 cm` *(↓47.7%)* | `100.0%` (`5/5`, 误放行 `0%`) | `9.330 cm` / `+6.596 cm` / `95.0%` *(BodyM对齐 `9.699 cm`)* | 正式接入融合 `101.39 ms` (`0.0000 px`) |
+| **Phase 04** | **`v0.4.0-experimental`** | **64 passed** | **`2.003 / 2.294 cm`** | **`2.218 / 3.073 cm`** *(↓12.4%, 覆盖 `94.1%`)* | **`100.0%` (`6/6`, 含 `t07` 膝下遮挡)** | **`6.866 cm` (5折隔离校准, Bias `-0.01 cm`, 覆盖 `94.7%`)** / `10.695 cm` (零拟合) | 并发零泄漏实证 (`0.0 MB` 漂移) + Mode C BA 10 场景 |
 
 ---
 
@@ -115,10 +116,22 @@
 
 ---
 
-## Phase 04（规划中 — 面向真实实拍 Mode A 与像素级头脚精修）
+## Phase 04 — 真实摄影真值体系、场景自适应定位与测量可靠性攻坚（`v0.4.0-experimental`，当前版本）
 
-详见 [phase03_open_issues.md](../reports/phase03_open_issues.md)：
-1. **攻克 Domain 2 (`real_photo_mode_a n=0`)**：申请学术授权接入 `RICH` / `EgoBody` 并建立受控隐私协议下的真实棋盘格 + ArUco + 1m 标尺实拍标定验证集；
-2. **攻克头顶/脚底 P95 ≤ 10 px**：构建 200+ 张双盲手工标注足跟/脚尖/颅顶像素真值集，微调发际线与足底分割边界头；
-3. **重度膝下遮挡自动拒识与鞋跟外观分类**：强化 `t07` 类膝下遮挡检测与纹理辅助高跟鞋判别；
-4. **专业级统一交互工作台打通**：整合多图层可视化、关键点人工微调、实时透视校正对比与多人身高排序导出。
+- **核心交付与突破**：
+  1. **真实摄影 Mode A 真值基础设施**：18 个数据集五类高度概念合规核查（明确 `n=0` 阻塞绝不造假），交付 18 字段 `data/ground_truth_schema.json`、`GroundTruthCaptureKit`（可打印 ArUco/棋盘格 + 现场采集质检 + 隐私本地守卫）与 30–50 人实拍采集协议；
+  2. **人工像素标注工作台 (`HeightVisionAnnotationTool`)**：零依赖纯离线 HTML5 Canvas 缩放精标工具、严禁虚构遮挡坐标、`AnnotationStore` 版本管理、双人独立盲标一致性（Euclidean px / Cohen's κ / 多边形 IoU & Dice）与 CSV/JSON 导入导出；
+  3. **14 场景自适应头顶/足底定位**：关闭 Phase 03 OI-06（`t07` 膝下遮挡 100% 识别并安全拒识，全体 3D MAE 再降至 `2.218 cm`、95% 覆盖率升至 `94.12%`），缓解 OI-04（`UniqueData` 高跟误报由 `9/21` 压降至 `2/21`），新增厚底鞋与双足深度不一致守卫；
+  4. **Mode A 9 项解析误差传播 + Mode B 儿童域外防误用与 5 模型隔离对照**：`RealWorldGeometryEngine.propagate_measurement_error()` 分解全部误差源；`ModeBErrorDecomposer` 完成身高区间/比例/鞋型分解与 5 折 `person_id` 隔离校准（MAE `6.866 cm`, Bias `-0.012 cm`, 覆盖 `94.7%`）；
+  5. **Mode C 多视角三维测量引擎 (`MultiViewHeightMeasurementEngine`)**：纯 NumPy Huber-LM Bundle Adjustment、异构焦距、成对极线自动剔除遮挡视角、轮廓一致性校验、**100% 拒绝无尺度 SfM**；
+  6. **8 维 PAVA 保序可信度引擎 (`MeasurementReliabilityEngine`) + `HeightVisionDesktopAPI`**：本地 RTX 4060 (`2770 / 5212 MB`) 与云端 Tesla T4 (`4352 MB`) 双端多轮并发卸载 **`0.0 MB` 显存漂移零泄漏实证**，全部 **64/64** 测试跨 Python 3.11 / 3.12 通过；
+  7. **全套 13 项科研报告与高清 PDF**：见 [Phase 04 PDF](../reports/phase04_full_evaluation_report.pdf) · [五域对比](../reports/phase04_cross_domain_comparison.md) · [未决项清单](../reports/phase04_open_issues.md) · [Colab Notebook](../notebooks/phase04/01_phase04_full_evaluation.ipynb)。
+
+---
+
+## Phase 05（规划中 — 实拍数据闭环与像素级 ≤10 px 攻关）
+
+详见 [phase04_open_issues.md](../reports/phase04_open_issues.md)：
+1. **攻克 Domain 2 (`real_photo_mode_a n=0`)**：利用 `GroundTruthCaptureKit` 本地采集 30–50 人知情同意实拍棋盘格 + ArUco + 标尺标定集，并跟进 `RICH` / `EgoBody` / `Depth2Height` 学术门户审批；
+2. **攻克头顶/脚底 P95 ≤ 10 px**：安排双人基于 `HeightVisionAnnotationTool` 盲标 200+ 实拍图并微调发际线与足底外缘精修头；
+3. **鞋底外观纹理分类头 & 桌面端正式 UI 集成**：区分正面平底与厚底鞋，基于 `HeightVisionDesktopAPI` 构建本地离线桌面应用。
